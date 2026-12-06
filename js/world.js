@@ -13,7 +13,7 @@ R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=0.7;
 const S=W.scene=new THREE.Scene();
 const C=W.camera=new THREE.PerspectiveCamera(50,1,0.3,6000);
-S.fog=new THREE.FogExp2(0xc4ccd1,0.00042);
+S.fog=new THREE.FogExp2(0xc4ccd1,0.00085);
 
 const sky=new THREE.Sky();sky.scale.setScalar(10000);S.add(sky);
 const su=sky.material.uniforms;su.turbidity.value=7;su.rayleigh.value=1.6;su.mieCoefficient.value=0.006;su.mieDirectionalG.value=0.8;
@@ -67,7 +67,7 @@ const mat=W.mat={
 W.glow=[];
 
 /* ---------- 지면: 위성사진 ---------- */
-const big=new THREE.Mesh(new THREE.PlaneGeometry(6000,6000),M({map:groundFallback,color:0x9a9384}));big.rotation.x=-Math.PI/2;big.position.y=-0.15;big.receiveShadow=true;S.add(big);
+const big=new THREE.Mesh(new THREE.PlaneGeometry(6000,6000),M({map:groundFallback,color:0x7d7a68}));big.rotation.x=-Math.PI/2;big.position.y=-0.15;big.receiveShadow=true;S.add(big);
 function lon2t(l,z){return (l+180)/360*2**z}function lat2t(a,z){const r=a*Math.PI/180;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z}
 function t2lon(x,z){return x/2**z*360-180}function t2lat(y,z){const n=Math.PI-2*Math.PI*y/2**z;return 180/Math.PI*Math.atan(.5*(Math.exp(n)-Math.exp(-n)))}
 W.satCanvas=null;
@@ -85,7 +85,7 @@ function loadTiles(z,lo0,lo1,la0,la1,y0off){return new Promise(res=>{
   im.src=`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`}
 })}
 W.loadGround=async(onp)=>{
- const wide=loadTiles(16,127.100,127.140,37.247,37.270,-0.08);
+ const wide=loadTiles(15,127.060,127.175,37.215,37.300,-0.08);
  const core=await loadTiles(18,127.1125,127.1268,37.2550,37.2630,-0.02);
  W.sat=core;await wide;return core};
 /* 위성사진에서 식생(녹지) 판정 */
@@ -181,7 +181,7 @@ W.buildTrees=()=>{
  for(let x=-480;x<=980;x+=8.5)for(let z=-560;z<=620;z+=8.5){const jx=x+(rnd()-.5)*6,jz=z+(rnd()-.5)*6;if(W.clear&&W.clear.some(([cx,cz])=>Math.hypot(jx-cx,jz-cz)<11))continue;
   let g=W.isGreen(jx,jz);const inWood=W.osm.wood.some(P=>inPoly(jx,jz,P));if(g===null)g=inWood&&rnd()<.6;if(!g&&!inWood)continue;if(!g&&inWood&&rnd()<.5)continue;
   const zn=zoneOf(jx,jz);if(zn==='nori'&&rnd()<.6)continue;if(W.osm.park.some(P=>inPoly(jx,jz,P)))continue;if(blocked(jx,jz))continue;
-  const r=rnd();const k=r<0.3?'pine':r<0.62?'leaf':'bare';pts[k].push([jx,jz,8+rnd()*9])}
+  const r=rnd();const k=r<0.3?'pine':r<0.62?'leaf':'bare';pts[k].push([jx,jz,k==='pine'?6+rnd()*6:8+rnd()*8])}
  const dummy=new THREE.Object3D();
  for(const k of ['bare','leaf','pine']){const arr=pts[k];if(!arr.length)continue;const im=new THREE.InstancedMesh(k==='pine'?pineG:crossG,k==='pine'?M({color:0x34492f,roughness:1}):mk(k==='leaf'?leaf:bare),arr.length);
   arr.forEach(([x,z,h],i)=>{const s=k==='pine'?h*0.9:h;dummy.position.set(x,0,z);dummy.rotation.y=rnd()*6.28;dummy.scale.set(k==='pine'?s*0.8:s*0.9,s,k==='pine'?s*0.8:s*0.9);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix)});
@@ -200,7 +200,7 @@ function lantern(x,y,z,p,s=1){const g=new THREE.Group();const a=M({color:0xd8392
  cyl(.17*s,.17*s,.24*s,a,0,.12*s,0,g,10);cyl(.17*s,.17*s,.24*s,b,0,-.12*s,0,g,10);g.position.set(x,y,z);(p||S).add(g);return g}
 W.lantern=lantern;
 /* 한옥 지붕 소형 (부스·게이트 등) */
-function smallRoof(w,d,h,m,p,y){const o={cx:0,cz:0,a:0,hu:w/2,hv:d/2};const r=hipRoof(o,y,h,0.35,'tile');const mm=new THREE.Mesh(r.g,m);mm.castShadow=true;p.add(mm);if(r.ridge){const rr=new THREE.Mesh(r.ridge,mat.ridge);p.add(rr)}return mm}
+function smallRoof(w,d,h,m,p,y,noRidge){const o={cx:0,cz:0,a:0,hu:w/2,hv:d/2};const r=hipRoof(o,y,h,0.35,'tile');const mm=new THREE.Mesh(r.g,m);mm.castShadow=true;p.add(mm);if(r.ridge&&!noRidge){const rr=new THREE.Mesh(r.ridge,mat.ridge);p.add(rr)}return mm}
 W.smallRoof=smallRoof;
 
 /* ---------- 정문(대관문)·매표소·안내판 — 현장 사진 기준 ---------- */
@@ -241,8 +241,8 @@ W.buildBooths=(B)=>{
  const zone=new THREE.Group();zone.position.set(mid[0]+ox*1.6,0,mid[1]+oz*1.6);zone.rotation.y=Math.atan2(ox,oz);S.add(zone);W.boothZone=zone;
  /* zone 로컬: x=길이방향, z=+ 바깥쪽(정면) */
  const aw=M({color:0xe9e1cf,transparent:true,opacity:.42,side:THREE.DoubleSide,depthWrite:false});
- const a=box(8.0,.06,2.9,aw,0,2.6,0.1,zone);a.castShadow=false;
- [-4,4].forEach(x=>cyl(.05,.05,2.6,mat.metal,x,1.3,1.5,zone,8));box(8,.14,.04,M({color:0x233a6b}),0,2.52,1.55,zone);
+ const a=box(7.5,.05,2.4,aw,0,2.475,0,zone);a.castShadow=false;
+ [-3.72,3.72].forEach(x=>cyl(.05,.05,2.45,mat.metal,x,1.225,1.17,zone,8));box(7.5,.1,.04,M({color:0x233a6b}),0,2.42,1.2,zone);
  const fl=new THREE.Mesh(new THREE.PlaneGeometry(7.5,2.4),M({color:0xefe6d4,transparent:true,opacity:.35}));fl.rotation.x=-Math.PI/2;fl.position.set(0,.03,0);zone.add(fl);
  let x0=-3.75;B.forEach((b,i)=>{const w=b.w,cx=x0+w/2;x0+=w;const g=new THREE.Group();g.position.set(cx,0,-0.2);zone.add(g);const acc=M({color:b.col});
   const side=new THREE.MeshStandardMaterial({map:minhwa(i,b.col),roughness:.8});
@@ -250,7 +250,7 @@ W.buildBooths=(B)=>{
   [-1,1].forEach(sd=>{const p=new THREE.Mesh(new THREE.BoxGeometry(.05,2.05,1.5),[side,side,mat.plaster,mat.plaster,mat.plaster,mat.plaster]);p.position.set(sd*(w/2-.05),1.1,-.05);p.castShadow=p.receiveShadow=true;g.add(p)});
   box(w-.1,2.05,.05,side,0,1.1,-.78,g);box(w,.06,1.6,mat.plaster,0,2.15,0,g);
   [-1,1].forEach(sd=>{box(.12,2.25,.12,mat.wood,sd*(w/2-.06),1.12,.8,g);box(.12,2.25,.12,mat.wood,sd*(w/2-.06),1.12,-.74,g)});
-  box(w,.32,.14,acc,0,2.08,.8,g);smallRoof(w-.2,1.6,.24,mat.tile,g,2.2);
+  box(w,.32,.14,acc,0,2.04,.8,g);smallRoof(w-.2,1.5,.16,mat.tile,g,2.18,true);
   const sm=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w-.2,1.75),.3),new THREE.MeshStandardMaterial({map:W.signTex(b.ko,b.en,b.col),emissive:0xffffff,emissiveIntensity:0}));W.glow.push(sm.material);sm.position.set(0,2.08,.88);g.add(sm);
   const cur=M({color:b.col,side:THREE.DoubleSide,transparent:true,opacity:.92});if(w>=2){[-1,1].forEach(sd=>box(w/2-.25,1.15,.03,cur,sd*(w/4+.05),1.38,.78,g))}else box(w-.3,.55,.03,cur,0,1.65,.78,g);
   const scr=M({color:0x111111,emissive:0x7ec8ff,emissiveIntensity:.25});W.glow.push(scr);box(.5,1.5,.4,mat.dark,0,.8,-.35,g);box(.36,.55,.02,scr,0,1.15,-.14,g);
