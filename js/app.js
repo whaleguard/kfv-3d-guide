@@ -5,13 +5,13 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 let L=(()=>{try{const s=localStorage.getItem('kfv-lang');if(s)return s}catch(e){}const n=(navigator.language||'ko').slice(0,2);return ['en','zh','ja'].includes(n)?n:'ko'})();
 const li=()=>({en:0,zh:1,ja:2}[L]);
 const u=k=>(T.ui[k]&&(T.ui[k][L]||T.ui[k].ko))||k;
-const nm=t=>{if(L==='ko')return t;const n=T.names[t];if(n)return n[li()];const m=t.match(/^(화장실|흡연실|공중전화|물품보관함|수유실) \((.+)\)$/);if(m){const base={'화장실':['Restroom','洗手间','トイレ'],'흡연실':['Smoking area','吸烟室','喫煙所'],'공중전화':['Payphone','公用电话','公衆電話'],'물품보관함':['Lockers','储物柜','コインロッカー'],'수유실':['Nursing room','哺乳室','授乳室']}[m[1]][li()];return base+' ('+trSummary(m[2],L)+')'}return t};
-const ds=(t,d)=>{if(L==='ko')return d;const x=T.desc[t];return x?x[li()]:''};
+const nm=t=>{if(L==='ko')return t;const n=T.names[t];if(n)return n[li()];const m=t.match(/^(화장실|흡연실|공중전화|물품보관함|수유실) \((.+)\)$/);if(m){const base={'화장실':['Restroom','洗手间','トイレ'],'흡연실':['Smoking area','吸烟室','喫煙所'],'공중전화':['Public telephone','公用电话','公衆電話'],'물품보관함':['Lockers','储物柜','コインロッカー'],'수유실':['Breastfeeding room','哺乳室','授乳室']}[m[1]][li()];return base+' ('+trSummary(m[2],L)+')'}return t};
+const ds=(t,d)=>{if(L==='ko')return d;const x=T.desc[t];return x?x[li()]:(d?d+' '+({en:'(Korean)',zh:'（韩语原文）',ja:'（韓国語）'}[L]):'')};
 const won=n=>L==='ko'?n.toLocaleString('ko-KR')+'원':'₩'+n.toLocaleString('en-US');
 
 /* ---------- 장소 목록 ---------- */
 const places=P.map((p,i)=>{const [x,z]=W.toXZ(p[2],p[3]);return {i,type:p[0],t:p[1],x,z,sum:p[4],desc:p[5],open:!!p[6],img:p[7],slug:p[8]}});
-I.booths.forEach((b,k)=>places.push({i:places.length,type:'AI_ZONE',t:b.ko,booth:k,x:0,z:0,sum:'',desc:'',open:true}));
+I.booths.forEach((b,k)=>places.push({i:places.length,type:'AI_ZONE',t:b.ko,booth:k,x:0,z:0,sum:'',desc:'',open:false,planned:true}));
 
 /* ---------- 3D 초기화 ---------- */
 const host=$('#view');host.appendChild(W.renderer.domElement);
@@ -29,7 +29,7 @@ async function boot(){
  W.clear=places.filter(p=>p.type!=='CONVENIENCE_FACILITY'&&p.type!=='GROUP_EXPERIENCE').map(p=>[p.x,p.z]).concat([[0,0],[-15,-10],[10,5]]);W.buildTrees();progress(.88);W.buildCars();
  const spots=places.filter(p=>W.zoneOf(p.x,p.z)!=='out'&&p.type!=='GROUP_EXPERIENCE').map(p=>[p.x,p.z]);for(let i=0;i<20;i++)spots.push([20+i*4,-30+(i%5)*6]);W.buildPeople(spots);
  [[30,-30],[90,-50],[130,-70],[60,-10],[290,40],[400,-240],[700,-190],[-20,10]].forEach(([x,z])=>W.addNightLight(x,z));
- buildMarkers();buildMini();progress(1);
+ buildMarkers();updSoon();buildMini();progress(1);
  go('all',true);setTimeout(()=>{$('#load').classList.add('done')},200);
  renderAll();requestAnimationFrame(loop);
  const h=location.hash.slice(1);if(h.startsWith('p'))select(+h.slice(1));
@@ -100,47 +100,58 @@ let selI=null;
 function select(i,fly=true){const p=places[i];if(!p)return;selI=i;renderCard(p);if(fly)goPlace(p);try{history.replaceState(null,'','#p'+i)}catch(e){}
  markers.forEach(m=>m.material.opacity=m.userData.p===p?1:.85)}
 function renderCard(p){const c=$('#card');const cat=T.cats[p.type];
- if(p.type==='AI_ZONE'){const b=I.booths[p.booth];c.innerHTML=`<button class="x" aria-label="${u('close')}">×</button><div class="ph ai" style="--c:${b.col}"><b>AI</b><span>${esc(u('proposal'))}</span></div>
+ if(p.type==='AI_ZONE'){const b=I.booths[p.booth];c.innerHTML=`<button class="x" aria-label="${u('close')}">×</button>${window.BOOTH_IMG?`<div class="ph"><img src="${window.BOOTH_IMG}" alt=""><span class="st w">${esc(u('planned'))}</span></div>`:`<div class="ph ai" style="--c:${b.col}"><b>AI</b><span>${esc(u('proposal'))}</span></div>`}
   <div class="cb"><div class="cat" style="--c:${cat.c}">${esc(cat[L])}</div><h2>${esc(L==='ko'?b.ko:b[L])}</h2><p class="meta">${esc(u('width'))} ${b.w}m × 1.6m · ${esc(L==='ko'?b.en:b.ko)}</p><p>${esc(b.d[L]||b.d.ko)}</p><p class="note">${esc(u('aiNote'))}</p>
   <div class="acts"><button class="btn" data-walk="${p.i}">${esc(u('walkHere'))}</button></div></div>`}
  else{const rows=(L==='ko'?p.sum:trSummary(p.sum,L)).split(' / ').filter(Boolean).map(r=>{const k=r.indexOf(':');return `<tr><th>${esc(r.slice(0,k))}</th><td>${esc(r.slice(k+1))}</td></tr>`}).join('');
-  const menu=I.menus[p.t];const menuH=menu?`<h3>${esc(u('menu'))}</h3><table class="menu">${menu.map(m=>`<tr><td>${esc(m[0])}</td><td class="n">${won(m[1])}</td></tr>`).join('')}</table>`:'';
+  const menu=I.menus[p.t];const menuH=menu?`<h3>${esc(u('menu'))}</h3><table class="menu">${menu.map(m=>`<tr><td>${esc(L!=='ko'&&T.menu[m[0]]?T.menu[m[0]][li()]:m[0])}${L!=='ko'?`<small class="mk">${esc(m[0])}</small>`:''}</td><td class="n">${won(m[1])}</td></tr>`).join('')}</table>`:'';
   const show=I.shows.find(s=>s.t===p.t);const showH=show?`<p class="meta">${esc(T.ui.weekday[L])}: ${show.d.join(' · ')||'—'} &nbsp; ${esc(T.ui.weekend[L])}: ${show.e.join(' · ')}</p>`:'';
   const book=p.type==='GROUP_EXPERIENCE'?`<a class="btn ghost" href="${I.links.group}" target="_blank" rel="noopener">${esc(u('book'))}</a>`:'';
-  c.innerHTML=`<button class="x" aria-label="${u('close')}">×</button>${p.img?`<div class="ph"><img src="${I.links.img+esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noimg')"><span class="st ${p.open?'o':'c'}">${esc(u(p.open?'open':'closed'))}</span></div>`:''}
+  c.innerHTML=`<button class="x" aria-label="${u('close')}">×</button>${p.img?`<div class="ph"><img src="${I.links.img+esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noimg')"><span class="st ${status(p)[1]}">${esc(stTxt(p))}</span></div>`:''}
   <div class="cb"><div class="cat" style="--c:${cat.c}">${esc(cat[L])}</div><h2>${esc(nm(p.t))}</h2>${L!=='ko'?`<p class="ko">${esc(p.t)}</p>`:''}${showH}${ds(p.t,p.desc)?`<p>${esc(ds(p.t,p.desc))}</p>`:''}<table class="sum">${rows}</table>${menuH}
   <div class="acts"><button class="btn" data-walk="${p.i}">${esc(u('walkHere'))}</button>${book}${p.slug?`<a class="btn ghost" href="${I.links.poi+encodeURI(p.slug)}" target="_blank" rel="noopener">${esc(u('official'))}</a>`:''}</div></div>`}
  c.classList.add('show');c.querySelector('.x').onclick=()=>{c.classList.remove('show');selI=null};
  c.querySelectorAll('[data-walk]').forEach(b=>b.onclick=()=>{const q=places[+b.dataset.walk];const ang=q.type==='AI_ZONE'&&W.boothFront?Math.atan2(W.boothFront.x,W.boothFront.z):Math.atan2(C.position.x-q.x,C.position.z-q.z);const d=q.type==='AI_ZONE'?6:10;walkAt(q.x+Math.sin(ang)*d,q.z+Math.cos(ang)*d,q.x,q.z);if(innerWidth<760)c.classList.remove('show')})}
 
+/* ---------- 상태 ---------- */
+function todayStr(){const d=kst();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function parkHours(){return I.hours.byDate[todayStr()]||null}
+function parkPhase(){const h=parkHours();if(!h)return null;const [a,b]=h.split('–');const d=kst(),m=d.getHours()*60+d.getMinutes();const tm=x=>{const [hh,mm]=x.split(':').map(Number);return hh*60+mm};return m<tm(a)?'beforeOpen':m>=tm(b)?'afterClose':'in'}
+function status(p){if(p.planned)return ['planned','c'];if(!p.open){const m=p.sum.match(/동계운휴|점검운휴|운휴업장|미운영|휴무/);return [m?'closed':'closed','c']}const ph=parkPhase();if(ph==='beforeOpen')return ['beforeOpen','w'];if(ph==='afterClose')return ['afterClose','w'];if(ph===null)return ['unknown','w'];return ['open','o']}
+function stTxt(p){const [k]=status(p);if(k==='closed'){const m=p.sum.match(/동계운휴|점검운휴|운휴업장/);if(m&&L!=='ko')return trSummary(m[0],L);if(m)return m[0]}return u(k)}
 /* ---------- 시간 ---------- */
 const kst=()=>{const n=new Date(Date.now()+(new Date().getTimezoneOffset()+540)*60000);return n};
-const isWeekend=d=>[0,5,6].includes(d.getDay());
+const isWeekend=d=>[0,5,6].includes(d.getDay())||I.holidays.includes(todayStr());
 function todayShows(){const d=kst(),we=isWeekend(d);const arr=[];I.shows.forEach(s=>(we?s.e:s.d).forEach(t=>arr.push({t,s})));return arr.sort((a,b)=>a.t.localeCompare(b.t))}
 
 /* ---------- 패널 렌더 ---------- */
 let tab='today';
 function renderAll(){renderTabs();renderPanel();renderTop()}
 function renderTop(){const d=kst();const ds=d.toLocaleDateString({ko:'ko-KR',en:'en-US',zh:'zh-CN',ja:'ja-JP'}[L],{month:'long',day:'numeric',weekday:'short'});
- $('#today').innerHTML=`<b>${esc(ds)}</b> ${esc(u('hoursToday'))} ${I.hours.default}`}
+ const h=parkHours();$('#today').innerHTML=`<b>${esc(ds)}</b> ${h?esc(u('hoursToday'))+' '+h:esc(u('hoursCheck'))}`}
 function renderTabs(){$('#tabs').innerHTML=['today','places','tickets','visit','ai'].map(k=>`<button role="tab" aria-selected="${tab===k}" data-tab="${k}">${esc(u(k))}</button>`).join('');
  $$('#tabs [data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;if(tab==='ai'){const p=places.find(q=>q.type==='AI_ZONE');goPlace(p)}document.body.classList.add('sheet-open');renderAll()})}
 function renderPanel(){const el=$('#panel');
  if(tab==='today'){const now=kst(),hm=now.getHours()*60+now.getMinutes();const list=todayShows();const next=list.find(x=>{const [h,m]=x.t.split(':').map(Number);return h*60+m>=hm-5});
   let nx='';if(next){const [h,m]=next.t.split(':').map(Number);const dm=h*60+m-hm;const pl=places.find(p=>p.t===next.s.t);nx=`<div class="next" data-go="${pl?pl.i:''}"><span>${esc(u('nextShow'))}</span><b>${esc(nm(next.s.t))}</b><em>${next.t} · ${dm<=0?esc(u('now')):fmtMin(dm)}</em><small>${esc(L==='ko'?next.s.loc:trSummary(next.s.loc,L))}</small></div>`}else nx=`<div class="next"><b>${esc(u('ended'))}</b></div>`;
-  const ev=I.events.filter(e=>{const t=now.toISOString().slice(0,10);return e.from<=t&&e.to>=t}).map(e=>`<article class="ev">${e.img?`<img src="${I.links.img+e.img}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div><b>${esc(e.t[L])}</b><span>${e.from.slice(5).replace('-','.')} – ${e.to.slice(2).replace(/-/g,'.')} ${esc(u('until'))}</span><p>${esc(e.d[L])}</p>${(e.prog||[]).map(x=>`<p class="prog">${esc(x[L])}</p>`).join('')}${e.note?`<p class="note">${esc(e.note[L])}</p>`:''}</div></article>`).join('');
-  el.innerHTML=`${nx}<h3>${esc(u('schedule'))}</h3><ol class="tl">${list.map(x=>{const [h,m]=x.t.split(':').map(Number);const past=h*60+m<hm-30;const pl=places.find(p=>p.t===x.s.t);return `<li class="${past?'past':''}" data-go="${pl?pl.i:''}"><time>${x.t}</time><span>${esc(nm(x.s.t))}<small>${esc(L==='ko'?x.s.loc:trSummary(x.s.loc,L))}</small></span></li>`}).join('')}</ol>
-  <h3>${esc(u('events'))}</h3>${ev}<p class="note">${esc(I.hours.note[L])}</p>`}
+  const ev=I.events.filter(e=>{const t=now.toISOString().slice(0,10);return e.from<=t&&e.to>=t}).map(e=>`<article class="ev">${e.img?`<img src="${I.links.img+e.img}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<div><b>${esc(e.t[L])}</b><span>${e.from.slice(5).replace('-','.')} – ${e.to.slice(2).replace(/-/g,'.')} ${esc(u('until'))}</span><p>${esc(e.d[L])}</p>${(e.prog||[]).map(x=>`<p class="prog">${esc(x[L])}</p>`).join('')}${e.note?`<p class="note">${esc(e.note[L])}</p>`:''}${e.detail?`<div class="acts"><a class="btn ghost" href="${I.links.img+e.detail}" target="_blank" rel="noopener">${esc(u('eventMap'))} ↗</a><a class="btn ghost" href="${e.url}" target="_blank" rel="noopener">${esc(u('official'))} ↗</a></div>`:''}</div></article>`).join('');
+  const qh=[['qWC',p=>/^화장실/.test(p.t)],['qAid',p=>/의무실|AED/.test(p.t)],['qFood',p=>p.type==='RESTAURANT'&&p.open],['qNurse',p=>/수유실|유아 휴게실/.test(p.t)],['qInfo',p=>p.t==='관광 안내소']];
+  const cs=I.courses.map((c,k)=>`<li data-course="${k}"><i style="background:#9e2f25"></i><span><b>${esc(c.t[L])}</b><small>${c.stops.map(n=>esc(nm(n))).join(' → ')}</small></span><em class="o">${c.stops.length}${esc(u('stops'))}</em></li>`).join('');
+  el.innerHTML=`<div class="quick">${qh.map((q,k)=>`<button class="chip" data-q="${k}">${esc(u(q[0]))}</button>`).join('')}</div>${nx}<h3>${esc(u('schedule'))}</h3><ol class="tl">${list.map(x=>{const [h,m]=x.t.split(':').map(Number);const past=h*60+m<hm-30;const pl=places.find(p=>p.t===x.s.t);return `<li class="${past?'past':''}" data-go="${pl?pl.i:''}"><time>${x.t}</time><span>${esc(nm(x.s.t))}<small>${esc(L==='ko'?x.s.loc:trSummary(x.s.loc,L))}</small></span></li>`}).join('')}</ol>
+  <h3>${esc(u('events'))}</h3>${ev}<h3>${esc(u('courses'))}</h3><ul class="plist">${cs}</ul><p class="note">${esc(u('courseNote'))}</p>${route?`<button class="btn ghost" id="clr">${esc(u('clearRoute'))}</button>`:''}<p class="note">${esc(I.hours.note[L])}</p>`;
+  el.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const f=qh[+b.dataset.q][1];const o=mode==='walk'?C.position:O.target;let best=null,bd=1e9;places.forEach(p=>{if(!f(p))return;const d=Math.hypot(p.x-o.x,p.z-o.z);if(d<bd){bd=d;best=p}});if(best)select(best.i)});
+  el.querySelectorAll('[data-course]').forEach(b=>b.onclick=()=>showCourse(+b.dataset.course));const clr=$('#clr');if(clr)clr.onclick=()=>{clearRoute();renderPanel()}}
  if(tab==='places'){const cats=['main',...Object.keys(T.cats)];el.innerHTML=`<input id="q" type="search" placeholder="${esc(u('search'))}" autocomplete="off"><div class="chips">${cats.map(c=>`<button class="chip ${filter===c?'on':''}" data-f="${c}" style="--c:${c==='main'?'#2b2b2b':T.cats[c].c}">${esc(c==='main'?u('all'):T.cats[c][L])}</button>`).join('')}</div>
-  ${filter==='ATTRACTION'?`<label class="kid">${esc(u('kidH'))}<span><input id="kh" type="range" min="70" max="160" step="5" value="${kidH}"><b>${kidH}cm</b></span></label>`:''}<ul id="plist" class="plist"></ul>`;
+  ${filter==='ATTRACTION'?`<label class="kid">${esc(u('kidH'))}<span><input id="kh" type="range" min="70" max="160" step="5" value="${kidH}"><b>${kidH}cm</b></span><small class="mk">${esc(u('kidNote'))}</small></label>`:''}<ul id="plist" class="plist"></ul>`;
   $$('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;applyFilter();renderPanel()});$('#q').oninput=listPlaces;const kh=$('#kh');if(kh)kh.oninput=()=>{kidH=+kh.value;kh.nextElementSibling.textContent=kidH+'cm';listPlaces()};listPlaces()}
  if(tab==='tickets'){const tk=I.tickets;const dn={foreigner:['외국인 우대','Foreign visitors','外国游客优惠','外国人割引'],bday:['12월 생일','December birthdays','12月生日','12月誕生日'],kids:['꼬마정령단 키즈','Kids (Little Spirits)','小精灵儿童','キッズ'],transit:['대중교통 이용','Public transit users','公共交通出行','公共交通利用'],hanbok:['한복 착용','Wearing hanbok','穿韩服','韓服着用'],gyeonggi:['경기도 거주자','Gyeonggi residents','京畿道居民','京畿道在住'],hanbokpkg:['한복 패키지','Hanbok package','韩服套餐','韓服パッケージ'],arpkg:['도굴꾼 AR 게임 패키지','AR game package','AR游戏套餐','ARゲームパッケージ']};
-  const dname=k=>dn[k][{ko:0,en:1,zh:2,ja:3}[L]];
+  const dname=k=>dn[k][{ko:0,en:1,zh:2,ja:3}[L]];const pn={soldier:['현역 병사 본인','Active-duty enlisted (self)','现役士兵本人','現役兵士本人'],merit:['국가유공자(해당자) 본인','Eligible national merit recipients','国家有功者（符合条件）本人','国家有功者（該当者）本人'],military_family:['병역명문가 (본인 포함 4인)','Honored military families (up to 4)','兵役名门（含本人共4人）','兵役名門家（本人含め4名）'],police:['경기남부·경기 경찰 (본인 포함 4인, ~27.2)','Gyeonggi police (up to 4, until Feb 2027)','京畿警察（含本人4人，至27年2月）','京畿警察（本人含め4名、27年2月まで）']};const pname=k=>pn[k][{ko:0,en:1,zh:2,ja:3}[L]];
   el.innerHTML=`<a class="btn big" href="${I.links.ticket}" target="_blank" rel="noopener">${esc(u('buy'))} ↗</a>
   <h3>${esc(u('dayTicket'))}</h3><table class="price"><tr><th></th><th>${esc(u('adult'))}</th><th>${esc(u('child'))}</th></tr>${tk.day.map(r=>`<tr><td>${esc(u(r.k))}</td><td class="n">${won(r.a)}</td><td class="n">${won(r.c)}</td></tr>`).join('')}</table>
-  <h3>${esc(u('pmTicket'))}</h3><table class="price"><tr><th></th><th>${esc(u('adult'))}</th><th>${esc(u('child'))}</th></tr>${tk.pm.map(r=>`<tr${r.s.startsWith('12')?' class="hl"':''}><td>${r.s}${L==='ko'?'월':''} · ${esc(L==='ko'?r.time:r.time.replace(' (야간)',' (night)'))}</td><td class="n">${won(r.a)}</td><td class="n">${won(r.c)}</td></tr>`).join('')}</table>
+  <h3>${esc(u('pmTicket'))}</h3><table class="price"><tr><th></th><th>${esc(u('adult'))}</th><th>${esc(u('child'))}</th></tr>${tk.pm.map(r=>`<tr${r.s.startsWith('12')?' class="hl"':''}><td>${r.s}${L==='ko'?'월':''} · ${esc(L==='ko'?r.time:r.time.replace('야간',u('nightT')))}</td><td class="n">${won(r.a)}</td><td class="n">${won(r.c)}</td></tr>`).join('')}</table>
   <p class="note">${esc(u('ageNote'))}</p>
-  <h3>${esc(u('discounts'))}</h3><table class="price">${tk.disc.map(d=>`<tr${d[0]==='foreigner'?' class="hl"':''}><td>${esc(dname(d[0]))}</td><td class="n">${won(d[1])}</td><td class="n sm">~${d[2].slice(2).replace(/-/g,'.')}</td></tr>`).join('')}</table>
+  <h3>${esc(u('discounts'))}</h3><table class="price">${tk.disc.filter(d=>d[2]>=todayStr()).map(d=>`<tr${d[0]==='foreigner'?' class="hl"':''}><td>${esc(dname(d[0]))}${d[3]?`<small class="mk">${esc(u(d[3]))}</small>`:''}</td><td class="n">${won(d[1])}</td><td class="n sm">~${d[2].slice(2).replace(/-/g,'.')}</td></tr>`).join('')}</table>
+  <h3>${esc(u('pref'))}</h3><table class="price">${tk.pref.map(r=>`<tr><td>${esc(pname(r[0]))}</td><td class="n">${r[1]==='free'?esc(u('free')):won(r[1])}</td></tr>`).join('')}</table>
   <a class="btn ghost" href="${I.links.discount}" target="_blank" rel="noopener">${esc(u('discounts'))} ↗</a>
   <h3>${esc(u('annual'))}</h3><table class="price"><tr><th></th><th>${esc(u('adult'))}</th><th>${esc(u('child'))}</th><th>${esc(u('senior'))}</th></tr>${tk.annual.map(r=>`<tr><td>${esc(r.k==='all'?u('annual'):u('weekday'))}</td><td class="n">${won(r.a)}</td><td class="n">${won(r.c)}</td><td class="n">${won(r.o)}</td></tr>`).join('')}</table>
   <h3>${esc(u('book'))}</h3><div class="acts"><a class="btn ghost" href="${I.links.group}" target="_blank" rel="noopener">${esc(u('book'))} ↗</a><a class="btn ghost" href="${I.links.dining}" target="_blank" rel="noopener">${esc(nm('한국관'))} ↗</a></div>
@@ -148,27 +159,31 @@ function renderPanel(){const el=$('#panel');
  if(tab==='visit'){el.innerHTML=`<p class="addr"><b>${esc(u('address'))}</b><br>☎ ${I.links.tel}</p>
   <div class="acts"><a class="btn ghost" href="https://map.naver.com/p/search/%ED%95%9C%EA%B5%AD%EB%AF%BC%EC%86%8D%EC%B4%8C" target="_blank" rel="noopener">Naver Map ↗</a><a class="btn ghost" href="https://map.kakao.com/?q=%ED%95%9C%EA%B5%AD%EB%AF%BC%EC%86%8D%EC%B4%8C" target="_blank" rel="noopener">Kakao Map ↗</a><a class="btn ghost" href="https://www.google.com/maps/dir/?api=1&destination=37.258115,127.116586" target="_blank" rel="noopener">Google Maps ↗</a></div>
   <h3>${esc(u('bus'))}</h3><table class="price">${I.transport.map(r=>`<tr><td>${esc(L==='ko'?r[0]:r[0].replace('상갈역 (수인분당선)','Sanggal Stn (Suin-Bundang)').replace('수원역','Suwon Stn').replace('강남역','Gangnam Stn').replace('신논현역','Sinnonhyeon Stn').replace('서울역','Seoul Stn').replace('인천공항','Incheon Airport').replace('죽전역','Jukjeon Stn').replace(/(\d)번 출구/,'Exit $1'))}</td><td class="n">${esc(r[1].replace('민속촌 입구',L==='ko'?'민속촌 입구':'KFV Entrance'))}</td></tr>`).join('')}</table>
-  <h3>${esc(u('parking'))}</h3><table class="price"><tr><td>${esc(u('small'))}</td><td class="n">${won(I.tickets.parking.small)}</td></tr><tr><td>${esc(u('large'))}</td><td class="n">${won(I.tickets.parking.large)}</td></tr></table>
+  <h3>${esc(u('parking'))}</h3><table class="price"><tr><td>${esc(u('small'))}</td><td class="n">${won(I.tickets.parking.small)}</td></tr><tr><td>${esc(u('large'))}</td><td class="n">${won(I.tickets.parking.large)}</td></tr><tr><td>${esc(u('disabledPark'))}</td><td class="n">50%</td></tr></table>
   <div class="acts"><button class="btn" id="toGate">${esc(u('walkHere'))} · ${esc(L==='ko'?'정문':nm('관광 안내소'))}</button><a class="btn ghost" href="${I.links.transport}" target="_blank" rel="noopener">${esc(u('official'))} ↗</a></div>`;
   $('#toGate').onclick=()=>walkAt(-30,30,0,-10)}
- if(tab==='ai'){el.innerHTML=`<h3 class="ait">${esc(u('aiTitle'))}</h3><p class="note">${esc(u('aiNote'))}</p><ul class="plist">${places.filter(p=>p.type==='AI_ZONE').map(p=>{const b=I.booths[p.booth];return `<li data-go="${p.i}"><i style="background:${b.col}"></i><span><b>${esc(L==='ko'?b.ko:b[L])}</b><small>${esc((b.d[L]||b.d.ko).slice(0,60))}…</small></span><em>${b.w}m</em></li>`}).join('')}</ul>`}
+ if(tab==='ai'){el.innerHTML=`${window.BOOTH_IMG?`<img class="aiimg" src="${window.BOOTH_IMG}" alt="">`:''}<h3 class="ait">${esc(u('aiTitle'))}</h3><p class="note">${esc(u('aiNote'))}</p><p class="note">${esc(u('aiImg'))}</p><ul class="plist">${places.filter(p=>p.type==='AI_ZONE').map(p=>{const b=I.booths[p.booth];return `<li data-go="${p.i}"><i style="background:${b.col}"></i><span><b>${esc(L==='ko'?b.ko:b[L])}</b><small>${esc((b.d[L]||b.d.ko).slice(0,60))}…</small></span><em>${b.w}m</em></li>`}).join('')}</ul>`}
  el.querySelectorAll('[data-go]').forEach(n=>n.onclick=()=>{if(n.dataset.go!=='')select(+n.dataset.go)})}
-let kidH=110;
-function fmtMin(m){if(m<90)return m+u('inMin');const h=Math.floor(m/60),r=m%60;return ({ko:`${h}시간 ${r}분 후`,en:`in ${h}h ${r}m`,zh:`${h}小时${r}分钟后`,ja:`${h}時間${r}分後`})[L]}
-function rideFit(p,h){const m=p.sum;let a=m.match(/신장 (\d+)cm 이상 (\d+)cm 미만 탑승 가능/);if(a)return h>=+a[1]&&h<+a[2]?'ok':'no';
- const alone=+(m.match(/신장 (\d+)cm 이상 단독/)||[])[1];const g=m.match(/신장 (\d+)cm 이상 (\d+)cm 미만 보호자 동승 시/);const gNo=/보호자 동승 시 이용 제한 없음|미만 보호자 동승 시 탑승 가능|보호자 동승 필요/.test(m);
- if(alone&&h>=alone)return 'ok';if(g&&h>=+g[1])return 'withG';if(gNo&&!g)return 'withG';return 'no'}
+let kidH=110;let route=null,routeLabels=[],routeK=null;
+function clearRoute(){routeK=null;if(route){W.scene.remove(route);route.geometry.dispose();route=null}routeLabels.forEach(r=>r.el.remove());routeLabels=[]}
+function showCourse(k,noFly){clearRoute();routeK=k;const c=I.courses[k];const pts=c.stops.map(n=>places.find(p=>p.t===n)).filter(Boolean);if(pts.length<2)return;
+ const cv=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(p.x,1.5,p.z)),false,'centripetal');route=new THREE.Mesh(new THREE.TubeGeometry(cv,pts.length*40,0.9,8,false),new THREE.MeshBasicMaterial({color:0xe23b2f,transparent:true,opacity:.85,depthTest:false}));route.renderOrder=9;W.scene.add(route);
+ pts.forEach((p,i)=>{const el=document.createElement('div');el.className='rl';el.textContent=(i+1)+'. '+nm(p.t);$('#labels').appendChild(el);routeLabels.push({el,v:new THREE.Vector3(p.x,6,p.z),p})});
+ let mnx=1e9,mxx=-1e9,mnz=1e9,mxz=-1e9;pts.forEach(p=>{mnx=Math.min(mnx,p.x);mxx=Math.max(mxx,p.x);mnz=Math.min(mnz,p.z);mxz=Math.max(mxz,p.z)});const cx=(mnx+mxx)/2,cz=(mnz+mxz)/2,sz=Math.max(mxx-mnx,mxz-mnz,80);
+ if(noFly){renderPanel();return}flyTo([cx-sz*.35,sz*1.05,cz+sz*.9],[cx,0,cz]);if(innerWidth<760)document.body.classList.remove('sheet-open');renderPanel()}
+function fmtMin(m){if(m<90)return u('inPre')+m+u('inMin');const h=Math.floor(m/60),r=m%60;return ({ko:`${h}시간 ${r}분 후`,en:`in ${h}h ${r}m`,zh:`${h}小时${r}分钟后`,ja:`${h}時間${r}分後`})[L]}
+function rideFit(p,h){const r=I.rides[p.t];if(!r)return 'check';if(r.only)return h>=r.only[0]&&h<r.only[1]?'ok':'no';if(r.solo&&h>=r.solo)return 'ok';if(r.g&&h>=r.g[0]&&h<r.g[1])return 'withG';return 'no'}
 function listPlaces(){const q=($('#q')||{}).value||'';const ql=q.trim().toLowerCase();
- let arr=places.filter(vis);if(ql)arr=places.filter(p=>(p.t+' '+nm(p.t)+' '+p.sum+' '+(I.menus[p.t]||[]).map(m=>m[0]).join(' ')).toLowerCase().includes(ql));
- $('#plist').innerHTML=arr.map(p=>{const cat=T.cats[p.type];let tag='';if(p.type==='ATTRACTION'&&filter==='ATTRACTION'){const f=rideFit(p,kidH);tag=`<em class="fit ${f}">${esc(u(f))}</em>`}else tag=`<em class="${p.open?'o':'c'}">${esc(u(p.open?'open':'closed'))}</em>`;
+ let arr=places.filter(vis);if(ql)arr=places.filter(p=>(p.t+' '+nm(p.t)+' '+p.sum+' '+(I.menus[p.t]||[]).map(m=>m[0]+' '+(T.menu[m[0]]||[]).join(' ')).join(' ')).toLowerCase().includes(ql));
+ $('#plist').innerHTML=arr.map(p=>{const cat=T.cats[p.type];let tag='';if(p.type==='ATTRACTION'&&filter==='ATTRACTION'){const f=rideFit(p,kidH);tag=`<em class="fit ${f}">${esc(u(f))}</em>${p.open?'':`<em class="c">${esc(u('rideClosed'))}</em>`}`}else tag=`<em class="${status(p)[1]}">${esc(stTxt(p))}</em>`;
   const loc=(p.sum.match(/위치:([^/]+)/)||[])[1]||'';return `<li data-go="${p.i}"><i style="background:${cat.c}"></i><span><b>${esc(p.type==='AI_ZONE'?(L==='ko'?I.booths[p.booth].ko:I.booths[p.booth][L]):nm(p.t))}</b><small>${esc(L==='ko'?loc:trSummary(loc,L))}</small></span>${tag}</li>`}).join('')||'<li class="empty">—</li>';
  $$('#plist [data-go]').forEach(n=>n.onclick=()=>select(+n.dataset.go))}
 
 /* ---------- 언어 ---------- */
 function applyLang(){document.documentElement.lang=L==='zh'?'zh-CN':L;document.title=u('title');$('#brand').textContent=u('title');
  $('#lang').innerHTML=T.langs.map(([k,n])=>`<option value="${k}" ${k===L?'selected':''}>${n}</option>`).join('');
- $$('[data-i]').forEach(e=>e.textContent=u(e.dataset.i));$('#credit').textContent=u('mapCredit')+' · '+u('dataNote');}
-$('#lang').onchange=e=>{L=e.target.value;try{localStorage.setItem('kfv-lang',L)}catch(x){}applyLang();renderAll();if(selI!=null)renderCard(places[selI]);zoneLabels.forEach(z=>z.el.textContent=u(z.k))};
+ $$('[data-i]').forEach(e=>e.textContent=u(e.dataset.i));$('#credit').textContent=u('sim')+' · '+u('mapCredit')+' · '+u('dataNote');$('#lt').textContent=u('title');$('#ltext').textContent=u('loading');}
+$('#lang').onchange=e=>{L=e.target.value;try{localStorage.setItem('kfv-lang',L)}catch(x){}applyLang();renderAll();if(selI!=null)renderCard(places[selI]);zoneLabels.forEach(z=>z.el.textContent=u(z.k));if(routeK!=null)showCourse(routeK,true)};
 
 /* ---------- 툴바 ---------- */
 $$('[data-mode]').forEach(b=>b.onclick=()=>{const m=b.dataset.mode;if(m==='walk'){const t=O.target;walkAt(mode==='walk'?C.position.x:t.x,mode==='walk'?C.position.z:t.z+8,t.x,t.z-10)}else go(m)});
@@ -180,6 +195,7 @@ $('#sheetBtn').onclick=()=>document.body.classList.toggle('sheet-open');
 const zoneLabels=[['zone_sang',90,-45],['zone_min',470,-230],['zone_nori',300,60],['zone_jang',705,-200],['zone_park',-190,150]].map(([k,x,z])=>{const el=document.createElement('div');el.className='zl';el.textContent=u(k);$('#labels').appendChild(el);return{k,el,v:new THREE.Vector3(x,12,z)}});
 const tmp=new THREE.Vector3();
 function updLabels(){const far=C.position.y>60;zoneLabels.forEach(z=>{tmp.copy(z.v).project(C);const off=tmp.z>1||Math.abs(tmp.x)>1.05||Math.abs(tmp.y)>1.05||!far;z.el.style.display=off?'none':'block';if(!off)z.el.style.transform=`translate(${(tmp.x+1)/2*innerWidth}px,${(1-tmp.y)/2*innerHeight}px) translate(-50%,-50%)`});
+ routeLabels.forEach(r=>{tmp.copy(r.v).project(C);const off=tmp.z>1||Math.abs(tmp.x)>1.05||Math.abs(tmp.y)>1.05;r.el.style.display=off?'none':'block';if(!off)r.el.style.transform=`translate(${(tmp.x+1)/2*innerWidth}px,${(1-tmp.y)/2*innerHeight}px) translate(-50%,-160%)`});
  const near=selI!=null?places[selI]:null;const sl=$('#selLabel');if(near&&near.m&&near.m.visible){tmp.set(near.m.position.x,near.m.position.y,near.m.position.z).project(C);if(tmp.z<1){sl.style.display='block';sl.textContent=near.type==='AI_ZONE'?(L==='ko'?I.booths[near.booth].ko:I.booths[near.booth][L]):nm(near.t);sl.style.transform=`translate(${(tmp.x+1)/2*innerWidth}px,${(1-tmp.y)/2*innerHeight}px) translate(-50%,-150%)`}else sl.style.display='none'}else sl.style.display='none'}
 
 /* ---------- 미니맵 ---------- */
@@ -198,8 +214,10 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  if(tw){const k=Math.min(1,(now-tw.t0)/tw.ms),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;C.position.lerpVectors(tw.fp,tw.p,e);O.target.lerpVectors(tw.ft,tw.t,e);if(k>=1)tw=null}
  if(mode==='walk')walkStep(dt);else O.update();
  W.focus=mode==='walk'?C.position:O.target;W.update(now/1000,dt);W.renderer.render(W.scene,C);updLabels();
- acc+=dt;if(acc>.25){acc=0;drawMini()}}
-setInterval(()=>{renderTop();if(tab==='today')renderPanel()},60000);
+ acc+=dt;if(acc>.25){acc=0;drawMini()}
+ const pul=1+Math.sin(now/220)*.18;soon.forEach(m=>{const b=m.userData.p.type==='CONVENIENCE_FACILITY'?0.034:0.046;m.scale.set(b*pul,b*pul,1)})}
+let soon=[];function updSoon(){const d=kst(),hm=d.getHours()*60+d.getMinutes();const names=new Set(todayShows().filter(x=>{const [h,m]=x.t.split(':').map(Number);const dm=h*60+m-hm;return dm>-15&&dm<40}).map(x=>x.s.t));soon.forEach(m=>{const b=0.046;m.scale.set(b,b,1)});soon=markers.filter(m=>names.has(m.userData.p.t))}
+setInterval(()=>{renderTop();updSoon();if(tab==='today')renderPanel()},60000);
 window.__app={go,select,places,setMode,walkAt,setTab:k=>{tab=k;renderAll()},W};
 boot();
 })();
