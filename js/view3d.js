@@ -55,10 +55,11 @@ function addPlaza(){const RG=window.KFV_ROUTE;if(!RG)return;const S=W.scene;cons
   return [THREE.BufferGeometryUtils.mergeBufferGeometries(parts),THREE.BufferGeometryUtils.mergeBufferGeometries(thin)]}
  const variants=[treeGeo(11),treeGeo(29),treeGeo(53)];const dummy=new THREE.Object3D();
  const lite=[treeGeo(17,4),treeGeo(41,4)];const park=(W.parkTreeSpots||[]).filter((_,i)=>i%2===0);
- lite.forEach((v,vi)=>{const mine=park.filter((_,i)=>i%2===vi);if(!mine.length)return;const a=new THREE.InstancedMesh(v[0],bark,mine.length),b=new THREE.InstancedMesh(v[1],twig,mine.length);
+ if(W.treeSprites){const allS=spots.map(q=>[q[0],q[1],1.0+R()*.35]);W.treeSprites({pine:[],leaf:[],bare:park.map(([x,z,h])=>[x,z,h])});W.treeSprites({pine:allS.filter((_,i)=>i%4===0).map(([x,z])=>[x,z,8.5]),leaf:[],bare:allS.filter((_,i)=>i%4!==0).map(([x,z,k])=>[x,z,11*k])},true)}
+ if(!W.treeSprites)lite.forEach((v,vi)=>{const mine=park.filter((_,i)=>i%2===vi);if(!mine.length)return;const a=new THREE.InstancedMesh(v[0],bark,mine.length),b=new THREE.InstancedMesh(v[1],twig,mine.length);
   mine.forEach(([x,z,h],i)=>{const s=h/13;dummy.position.set(x,0,z);dummy.rotation.set(0,R()*6.28,0);dummy.scale.set(s,s,s);dummy.updateMatrix();a.setMatrixAt(i,dummy.matrix);b.setMatrixAt(i,dummy.matrix)});S.add(a,b)});
  const allT=spots.map(q=>[q[0],q[1],1.0+R()*.35]);
- variants.forEach((v,vi)=>{const mine=allT.filter((_,i)=>i%3===vi);if(!mine.length)return;const a=new THREE.InstancedMesh(v[0],bark,mine.length),b=new THREE.InstancedMesh(v[1],twig,mine.length);
+ if(!W.treeSprites)variants.forEach((v,vi)=>{const mine=allT.filter((_,i)=>i%3===vi);if(!mine.length)return;const a=new THREE.InstancedMesh(v[0],bark,mine.length),b=new THREE.InstancedMesh(v[1],twig,mine.length);
   mine.forEach(([x,z,s],i)=>{dummy.position.set(x,0,z);dummy.rotation.set(0,R()*6.28,0);dummy.scale.set(s,s,s);dummy.updateMatrix();a.setMatrixAt(i,dummy.matrix);b.setMatrixAt(i,dummy.matrix)});a.castShadow=b.castShadow=true;S.add(a,b)});
  /* 원형 화단 */
  const ring=new THREE.InstancedMesh(new THREE.TorusGeometry(.95,.09,6,24).rotateX(Math.PI/2).translate(0,.08,0),new THREE.MeshStandardMaterial({color:0x816455,roughness:.9}),spots.length);
@@ -79,10 +80,10 @@ function buildLabels(){labels.innerHTML='';labs=[];
  V.lang()}
 V.lang=function(){labs.forEach(l=>{l.el.textContent=l.k?ctx.g(l.k):(l.p.type==='AI_ZONE'?ctx.g('aiTitle').replace(/ \(.*\)|（.*）/,''):l.p.type==='EVENT'?ctx.evLabel(l.p):ctx.nm(l.p.t))})};
 const tmp=new THREE.Vector3();
-function updLabels(){const [w,h]=size();const high=C.position.y>50;labs.forEach(l=>{tmp.copy(l.v).project(C);const d=C.position.distanceTo(l.v);const off=tmp.z>1||Math.abs(tmp.x)>1.05||Math.abs(tmp.y)>1.05||(l.far&&!high)||(!l.far&&d>(l.p.type==='AI_ZONE'?120:l.p.type==='EVENT'?(mode==='walk'?60:170):(mode==='walk'?45:420)));l.el.style.display=off?'none':'';if(!off)l.el.style.transform=`translate(${(tmp.x+1)/2*w}px,${(1-tmp.y)/2*h}px) ${l.far?'translate(-50%,-50%)':'translate(-50%,calc(-100% - 8px))'}`})}
+function updLabels(){const [w,h]=size();const high=C.position.y>50;labs.forEach(l=>{tmp.copy(l.v).project(C);const d=C.position.distanceTo(l.v);const off=tmp.z>1||Math.abs(tmp.x)>1.05||Math.abs(tmp.y)>1.05||(l.far&&!high)||(!l.far&&d>(l.p.type==='AI_ZONE'?700:l.p.type==='EVENT'?(mode==='walk'?60:170):(mode==='walk'?45:420)));l.el.style.display=off?'none':'';if(!off)l.el.style.transform=`translate(${(tmp.x+1)/2*w}px,${(1-tmp.y)/2*h}px) ${l.far?'translate(-50%,-50%)':'translate(-50%,calc(-100% - 8px))'}`})}
 /* 카메라 */
 function flyTo(pos,tgt,ms=1500){if(mode==='walk')setWalk(false);tw={fp:C.position.clone(),ft:O.target.clone(),p:new THREE.Vector3(...pos),t:new THREE.Vector3(...tgt),t0:performance.now(),ms}}
-function go(k,instant){let v=views()[k];if(k==='booth'){const g=W.boothGroups&&W.boothGroups[1];const c=new THREE.Vector3();if(g)g.getWorldPosition(c);const f=W.boothFront||{x:-.5,z:.8};v=[[c.x+f.x*9,2.4,c.z+f.z*9],[c.x,1.4,c.z]]}
+function go(k,instant){let v=views()[k];if(['all','gate','sang','min','nori','jang','start','start_m'].includes(k)){V.zone=['sang','min','nori','jang'].includes(k)?k:'gate';if(ctx&&ctx.onZone)ctx.onZone(V.zone)}if(k==='booth'){const g=W.boothGroups&&W.boothGroups[1];const c=new THREE.Vector3();if(g)g.getWorldPosition(c);const f=W.boothFront||{x:-.5,z:.8};v=[[c.x+f.x*9,2.4,c.z+f.z*9],[c.x,1.4,c.z]]}
  if(!v)return;if(instant){C.position.set(...v[0]);O.target.set(...v[1]);O.update();return}flyTo(v[0],v[1])}
 function setWalk(on){mode=on?'walk':'orbit';O.enabled=!on;document.body.classList.toggle('walking',on);
  if(on){const d=new THREE.Vector3();C.getWorldDirection(d);look.yaw=Math.atan2(-d.x,-d.z);look.pitch=0;C.position.y=1.65}else{O.target.set(C.position.x-Math.sin(look.yaw)*10,0,C.position.z-Math.cos(look.yaw)*10);C.position.y=Math.max(C.position.y,20);O.update()}
@@ -112,7 +113,11 @@ function loop(now){if(!running)return;requestAnimationFrame(loop);const dt=Math.
 V.resume=function(arg){if(!inited)return;running=true;resize();last=performance.now();requestAnimationFrame(loop);if(arg==='booth')go('booth');else if(arg==='start')go(innerWidth<innerHeight?'start_m':'start',true);else if(arg)go(arg)};
 V.pause=function(){running=false;if(mode==='walk')setWalk(false)};
 V.go=go;V.walkAt=walkAt;
-V.enter=function(){const n=gN();walkAt(GATE.x+n.x*16,GATE.z+n.z*16,GATE.x-n.x*20,GATE.z-n.z*20)};
+V.enter=function(k){k=k||V.zone||'gate';if(k==='gate'||!views()[k]){const n=gN();walkAt(GATE.x+n.x*16,GATE.z+n.z*16,GATE.x-n.x*20,GATE.z-n.z*20);return}
+ const v=views()[k];const t={x:v[1][0],z:v[1][2]};let dx=v[1][0]-v[0][0],dz=v[1][2]-v[0][2];const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
+ /* 구역 중심 근처의 실제 보행로 칸을 찾아 그 위에 선다 */
+ let best=null,bd=1e9;for(let r=0;r<70;r+=2)for(let a=0;a<6.28;a+=.3){const x=t.x-dx*12+Math.cos(a)*r,z=t.z-dz*12+Math.sin(a)*r;const c=W.cellAt?W.cellAt(x,z):1;if((c===1||c===2)&&!blocked(x,z)){const d=r;if(d<bd){bd=d;best={x,z}}}if(best&&r>bd+4)break}
+ if(!best)best={x:t.x-dx*12,z:t.z-dz*12};walkAt(best.x,best.z,best.x+dx*20,best.z+dz*20)};
 V.exitWalk=function(){setWalk(false);go(innerWidth<innerHeight?'start_m':'start')};
 /* 장소 포커스 · 3D 길안내 */
 V.focus=function(lat,lng){const [x,z]=W.toXZ(lat,lng);flyTo([x-28,34,z+40],[x,0,z])};

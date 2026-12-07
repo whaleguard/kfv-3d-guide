@@ -7,7 +7,7 @@ const M=(o)=>new THREE.MeshStandardMaterial(Object.assign({roughness:.92,metalne
 W.real={tex,M};W.hasGiwa=true;W.hasPaver=true;
 /* 재질 교체: buildBuildings 전에 호출 */
 W.applyReal=function(){const m=W.mat;
- /* 가상 점포 사진 파사드 사용 안 함(실제 점포와 다름) */ W.facadeMats=null;
+ /* 실사 점포 파사드: 실제 공식 매장이 있는 건물에만 업종에 맞춰 적용 (world.js) */ W.facadeMats=[1,2,3,4].map(i=>{const t=tex('facade'+i+'.jpg');t.wrapT=THREE.ClampToEdgeWrapping;const mm=M({map:t,roughness:.75,side:THREE.DoubleSide,emissive:0x2a1a08,emissiveMap:t,emissiveIntensity:.18});m['facade'+i]=mm;W.glow.push(mm);return mm});
  const roofT=tex(W.hasGiwa?'giwa.jpg':'roof_d.jpg');const roofN=tex('roof_n.jpg',null,false);
  m.tile=M({map:roofT,normalMap:W.hasGiwa?null:roofN,color:W.hasGiwa?0xffffff:0x9aa2a6,roughness:.82});
  m.thatch=M({map:tex('thatch_d.jpg'),normalMap:tex('thatch_n.jpg',null,false),color:0xd2b27c,roughness:1});
@@ -15,7 +15,7 @@ W.applyReal=function(){const m=W.mat;
  m.ridge=M({color:0x2f3438,roughness:.7});
  if(W.houseTex){W.houseMats=W.houseTex.map((f,i)=>{const t=tex(f);t.wrapT=THREE.ClampToEdgeWrapping;const mm=M({map:t,roughness:.85});m['house'+(i+1)]=mm;return mm})}
  /* 흐린 12월 하늘 · 부드러운 빛 (사진 p01~p20) */
- R.toneMappingExposure=0.82;S.fog.color.set(0xc9ced2);S.fog.density=0.0007;
+ R.toneMappingExposure=0.92;S.fog.color.set(0xc9ced2);S.fog.density=0.0007;
  S.children.forEach(o=>{if(o.isHemisphereLight){o.color.set(0xe9edf0);o.groundColor.set(0x7d7466);o.intensity=1.05}if(o.isDirectionalLight){o.intensity=1.05;o.color.set(0xf4f1ea);o.shadow.radius=4}})};
 /* 보행 격자 기반 실사 바닥: 상가 광장=보도블록, 길=흙길, 녹지=낙엽 바닥 */
 W.buildRealGround=function(){const RG=window.KFV_ROUTE;if(!RG)return;const KX=Math.cos(37.258115*Math.PI/180)*111320,KZ=110950,NT=2**RG.z;
@@ -84,10 +84,10 @@ W.buildRides=function(P){const AR=window.KFV_RIDE_AR||{};
 W.buildCars=function(){};
 /* 나무: GPT 실사 컷아웃(소나무·느티·감·대나무·향나무)을 3면 교차 평면 인스턴스로 */
 W.TREES={pine0:.657,pine1:.921,pine2:.744,zel0:.451,zel1:.587,persim:.786,bamboo:.748,juniper:.623};
-W.treeSprites=function(pts){const T=W.TREES,planes=[];for(let i=0;i<3;i++){const g=new THREE.PlaneGeometry(1,1);g.translate(0,.5,0);g.rotateY(i*Math.PI/3);planes.push(g)}
+W.treeSprites=function(pts,keepWalk){const T=W.TREES,planes=[];for(let i=0;i<3;i++){const g=new THREE.PlaneGeometry(1,1);g.translate(0,.5,0);g.rotateY(i*Math.PI/3);planes.push(g)}
  const G=THREE.BufferGeometryUtils.mergeBufferGeometries(planes);const groups={};
  let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;
- const put=(n,x,z,h)=>{if(W.cellAt){const c=W.cellAt(x,z);if(c===1||c===2||c===0)return}(groups[n]=groups[n]||[]).push([x,z,h])};
+ const put=(n,x,z,h)=>{if(W.cellAt&&!keepWalk){const c=W.cellAt(x,z);if(c===1||c===2||c===0)return}(groups[n]=groups[n]||[]).push([x,z,h])};
  pts.pine.forEach(([x,z,h])=>{const r=R();put(r<.45?'pine0':r<.85?'pine2':'juniper',x,z,h*1.15)});
  pts.bare.forEach(([x,z,h])=>{const r=R();put(r<.45?'zel0':r<.85?'zel1':'persim',x,z,h)});
  pts.leaf.forEach(([x,z,h])=>{const r=R();put(r<.4?'bamboo':'juniper',x,z,h*.7)});
@@ -107,7 +107,7 @@ W.buildPeopleReal=function(){const MF=window.KFV_PEOPLE;if(!MF||!W.cellAt)return
    if(!okCell(x,z))continue;if(out.some(o=>Math.hypot(o[0]-x,o[1]-z)<2.2))continue;out.push([x,z]);k++}return out};
  const V=MF.visitors||[];let vi=0;const nextV=()=>V[(vi++)%V.length];
  /* 관람객 110명 내외: 상가 45 · 민속 40 · 놀이 25 */
- [[[-20,170,-120,40],70],[[200,780,-480,-30],55],[[180,430,-20,150],35]].forEach(([zn,n])=>pick(zn,n).forEach(([x,z])=>{const it=nextV();mk(it,x,z,it.h)}));
+ [[[-20,170,-120,40],70],[[200,780,-480,-30],55],[[180,430,-20,150],35]].forEach(([zn,n])=>pick(zn,n).forEach(([x,z],i)=>{const it=nextV();const sp=mk(it,x,z,it.h);if(i%3===0){const a=R()*6.28,dx=Math.cos(a),dz=Math.sin(a),L=4+R()*6;if(okCell(x+dx*L,z+dz*L)&&okCell(x-dx*L,z-dz*L)){const ph=R()*6.28,spd=.08+R()*.06;W.anim.push(t=>{const k=Math.sin(t*spd+ph);sp.position.x=x+dx*L*k;sp.position.z=z+dz*L*k})}}}));
  /* 정문 광장·매표소 앞 */
  pick(null,30,null,[[-4,-4],[-10,6],[4,-14],[-16,-8]]).forEach(([x,z])=>{const it=nextV();mk(it,x,z,it.h)});
  /* 귀신·조선 캐릭터: 귀신전·전설의고향 주변 + 관아 */

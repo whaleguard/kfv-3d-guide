@@ -146,7 +146,8 @@ W.buildBuildings=()=>{
   if(zn==='nori'){const rides=(window.KFV_PLACES||[]).filter(q=>q[0]==='ATTRACTION'&&!/귀신전|전설의고향/.test(q[1])).map(q=>toXZ(q[2],q[3]));if(rides.some(([rx,rz])=>inPoly(rx,rz,P)||Math.hypot(rx-cx,rz-cz)<Math.max(o.hu,o.hv)+3)){W.colliders.pop();continue}}
   if(b.nm==='컨벤션센터'){push('wModern',extrude(P,9));push('roofFlat',extrude(P,0.6,9));continue}
   const thatch=zn==='min'&&area<140&&rnd()<0.55;const wallH=thatch?2.5:(area>500?4.6:3.3);const base=0.45;
-  if(zn==='sang'&&W.facadeMats){facadeWalls(o,base+wallH,'facade'+(1+((rnd()*W.facadeMats.length)|0)))}else{push('stone',extrude(P,base));push(zn==='sang'?'wShop':(thatch?'wMud':(W.houseMats?'house'+(1+((rnd()*W.houseMats.length)|0)):'wPlain')),extrude(P,wallH,base))}
+  const shop=W.facadeMats?(window.KFV_PLACES||[]).find(q=>(q[0]==='RESTAURANT'||q[0]==='GIFT_SHOP')&&(()=>{const [qx,qz]=toXZ(q[2],q[3]);if(inPoly(qx,qz,P))return true;const c=Math.cos(o.a),sn=Math.sin(o.a),dx=qx-o.cx,dz=qz-o.cz;return Math.abs(dx*c+dz*sn)<o.hu+3&&Math.abs(-dx*sn+dz*c)<o.hv+3})()):null;
+  if(shop){const fk=/편의점/.test(shop[1])?4:/한복/.test(shop[1])?3:shop[0]==='RESTAURANT'?1:2;facadeWalls(o,base+wallH,'facade'+fk)}else{push('stone',extrude(P,base));push(zn==='sang'?'wShop':(thatch?'wMud':(W.houseMats?'house'+(1+((rnd()*W.houseMats.length)|0)):'wPlain')),extrude(P,wallH,base))}
   const rh=thatch?Math.min(2.6,o.hv*0.9+0.8):Math.min(4.2,o.hv*0.75+1.1);
   const r=hipRoof(o,base+wallH-0.15,rh,thatch?0.7:1.15,thatch?'thatch':'tile');push(thatch?'thatch':'tile',r.g);if(r.ridge)push('ridge',r.ridge);
  }
