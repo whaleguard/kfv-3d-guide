@@ -5,7 +5,7 @@ const look={yaw:0,pitch:0},keys={},joy={x:0,y:0};
 const GATE={x:-3.7,z:-3.8,ry:-Math.atan2(4,7)};
 const gN=()=>({x:Math.sin(GATE.ry),z:Math.cos(GATE.ry)});
 function views(){const n=gN(),px=-n.z,pz=n.x;return{
- all:[[-160,300,320],[300,0,-120]],
+ all:[[-160,300,320],[300,0,-120]],start:[[-95,62,118],[40,0,-45]],
  gate:[[GATE.x+n.x*24+px*4,4.2,GATE.z+n.z*24+pz*4],[GATE.x,3.2,GATE.z]],
  sang:[[20,26,40],[70,0,-40]],
  min:[[400,45,-150],[470,0,-235]],
@@ -73,13 +73,13 @@ function addPlaza(){const RG=window.KFV_ROUTE;if(!RG)return;const S=W.scene;cons
 function buildLabels(){labels.innerHTML='';labs=[];
  const zones=[['zone_sang',90,-45],['zone_min',470,-230],['zone_nori',300,60],['zone_jang',705,-200]];
  const zk={zone_sang:'sang',zone_min:'min',zone_nori:'nori',zone_jang:'jang'};zones.forEach(([k,x,z])=>{const el=document.createElement('div');el.className='zl';el.style.pointerEvents='auto';el.style.cursor='pointer';el.onclick=()=>go(zk[k]);labels.appendChild(el);labs.push({el,k,v:new THREE.Vector3(x,14,z),far:true})});
- const pick=places.filter(p=>p.type==='PERFORMANCE'||p.type==='AI_ZONE'||p.t==='관광 안내소');const seen={};
+ const pick=places.filter(p=>p.type==='PERFORMANCE'||p.type==='AI_ZONE'||p.t==='관광 안내소'||p.type==='EVENT');const seen={};
  pick.forEach(p=>{const [x,z]=p.type==='AI_ZONE'&&W.boothGroups&&W.boothGroups[1]?(()=>{const v=new THREE.Vector3();W.boothGroups[1].getWorldPosition(v);return [v.x,v.z]})():W.toXZ(p.lat,p.lng);const key=Math.round(x/4)+','+Math.round(z/4);if(seen[key])return;seen[key]=1;
-  const el=document.createElement('div');el.className='lm'+(p.type==='AI_ZONE'?' dark':'');el.style.pointerEvents='auto';el.style.cursor='pointer';el.onclick=()=>ctx.onPick(p);labels.appendChild(el);labs.push({el,p,v:new THREE.Vector3(x,p.type==='AI_ZONE'?3.4:7,z)})});
+  const el=document.createElement('div');el.className='lm'+(p.type==='AI_ZONE'?' dark':p.type==='EVENT'?' ev':'');el.style.pointerEvents='auto';el.style.cursor='pointer';el.onclick=()=>ctx.onPick(p);labels.appendChild(el);labs.push({el,p,v:new THREE.Vector3(x,p.type==='AI_ZONE'?3.4:7,z)})});
  V.lang()}
-V.lang=function(){labs.forEach(l=>{l.el.textContent=l.k?ctx.g(l.k):(l.p.type==='AI_ZONE'?ctx.g('aiTitle').replace(/ \(.*\)|（.*）/,''):ctx.nm(l.p.t))})};
+V.lang=function(){labs.forEach(l=>{l.el.textContent=l.k?ctx.g(l.k):(l.p.type==='AI_ZONE'?ctx.g('aiTitle').replace(/ \(.*\)|（.*）/,''):l.p.type==='EVENT'?ctx.evLabel(l.p):ctx.nm(l.p.t))})};
 const tmp=new THREE.Vector3();
-function updLabels(){const [w,h]=size();const high=C.position.y>50;labs.forEach(l=>{tmp.copy(l.v).project(C);const d=C.position.distanceTo(l.v);const off=tmp.z>1||Math.abs(tmp.x)>1.05||Math.abs(tmp.y)>1.05||(l.far&&!high)||(!l.far&&d>(l.p.type==='AI_ZONE'?120:(mode==='walk'?45:420)));l.el.style.display=off?'none':'';if(!off)l.el.style.transform=`translate(${(tmp.x+1)/2*w}px,${(1-tmp.y)/2*h}px) ${l.far?'translate(-50%,-50%)':'translate(-50%,calc(-100% - 8px))'}`})}
+function updLabels(){const [w,h]=size();const high=C.position.y>50;labs.forEach(l=>{tmp.copy(l.v).project(C);const d=C.position.distanceTo(l.v);const off=tmp.z>1||Math.abs(tmp.x)>1.05||Math.abs(tmp.y)>1.05||(l.far&&!high)||(!l.far&&d>(l.p.type==='AI_ZONE'?120:l.p.type==='EVENT'?(mode==='walk'?60:170):(mode==='walk'?45:420)));l.el.style.display=off?'none':'';if(!off)l.el.style.transform=`translate(${(tmp.x+1)/2*w}px,${(1-tmp.y)/2*h}px) ${l.far?'translate(-50%,-50%)':'translate(-50%,calc(-100% - 8px))'}`})}
 /* 카메라 */
 function flyTo(pos,tgt,ms=1500){if(mode==='walk')setWalk(false);tw={fp:C.position.clone(),ft:O.target.clone(),p:new THREE.Vector3(...pos),t:new THREE.Vector3(...tgt),t0:performance.now(),ms}}
 function go(k,instant){let v=views()[k];if(k==='booth'){const g=W.boothGroups&&W.boothGroups[1];const c=new THREE.Vector3();if(g)g.getWorldPosition(c);const f=W.boothFront||{x:-.5,z:.8};v=[[c.x+f.x*9,2.4,c.z+f.z*9],[c.x,1.4,c.z]]}
@@ -109,7 +109,20 @@ let last=performance.now();
 function loop(now){if(!running)return;requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;
  if(tw){const k=Math.min(1,(now-tw.t0)/tw.ms),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;C.position.lerpVectors(tw.fp,tw.p,e);O.target.lerpVectors(tw.ft,tw.t,e);if(k>=1)tw=null}
  if(mode==='walk')walkStep(dt);else O.update();W.focus=mode==='walk'?C.position:O.target;W.update(now/1000,dt);W.renderer.render(W.scene,C);updLabels()}
-V.resume=function(arg){if(!inited)return;running=true;resize();last=performance.now();requestAnimationFrame(loop);if(arg==='booth')go('booth');else if(arg)go(arg)};
+V.resume=function(arg){if(!inited)return;running=true;resize();last=performance.now();requestAnimationFrame(loop);if(arg==='booth')go('booth');else if(arg==='start')go('start',true);else if(arg)go(arg)};
 V.pause=function(){running=false;if(mode==='walk')setWalk(false)};
 V.go=go;V.walkAt=walkAt;
+/* 장소 포커스 · 3D 길안내 */
+V.focus=function(lat,lng){const [x,z]=W.toXZ(lat,lng);flyTo([x-28,34,z+40],[x,0,z])};
+let routeObj=null;
+V.clearRoute=function(){if(routeObj){W.scene.remove(routeObj);routeObj.traverse(o=>{if(o.geometry)o.geometry.dispose()});routeObj=null}};
+V.showRoute=function(ll){V.clearRoute();const pts=ll.map(([la,ln])=>{const [x,z]=W.toXZ(la,ln);return new THREE.Vector3(x,.6,z)});if(pts.length<2)return;
+ const g=new THREE.Group();const curve=new THREE.CatmullRomCurve3(pts,false,'catmullrom',.2);const n=Math.max(60,pts.length*8);
+ const tube=new THREE.Mesh(new THREE.TubeGeometry(curve,n,1.3,8,false),new THREE.MeshBasicMaterial({color:0x1fbf6f,transparent:true,opacity:.92,depthTest:true}));g.add(tube);
+ const glow=new THREE.Mesh(new THREE.TubeGeometry(curve,n,2.4,8,false),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35,depthWrite:false}));g.add(glow);
+ const pin=(v,c)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,7,16),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.85}));m.position.set(v.x,3.5,v.z);g.add(m);const b=new THREE.Mesh(new THREE.SphereGeometry(1.6,16,12),new THREE.MeshBasicMaterial({color:c}));b.position.set(v.x,7.6,v.z);g.add(b)};
+ pin(pts[0],0x2f6bff);pin(pts[pts.length-1],0xd9483b);W.scene.add(g);routeObj=g;
+ const box=new THREE.Box3().setFromPoints(pts);const c=box.getCenter(new THREE.Vector3());const sz=box.getSize(new THREE.Vector3());const d=Math.max(60,Math.max(sz.x,sz.z)*1.1);
+ flyTo([c.x-d*.35,d*.75,c.z+d*.55],[c.x,0,c.z],1800)};
+
 return V})();

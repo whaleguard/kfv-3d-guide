@@ -142,7 +142,8 @@ W.buildBuildings=()=>{
   if(b.nm!=='입구')W.colliders.push(o);
   if(b.nm==='입구'||b.nm==='매표소')continue; // 별도 상세 모델
   if(zn==='out'&&area>350&&!/국악당|문화의전당/.test(b.nm)){const h=8+Math.min(18,area/90);push('wModern',extrude(P,h));push('roofFlat',extrude(P,0.4,h));continue}
-  if(zn==='nori'&&area>60){const h=area>300?7:4.5;push('wNori',extrude(P,h));push(rnd()<.5?'roofRed':'roofBlue',extrude(P,0.5,h));continue}
+  /* 놀이마을: 놀이기구 위치에 걸친 OSM 도형은 기구 자체이므로 건물로 만들지 않음(실사 기구 스프라이트로 대체) */
+  if(zn==='nori'){const rides=(window.KFV_PLACES||[]).filter(q=>q[0]==='ATTRACTION'&&!/귀신전|전설의고향/.test(q[1])).map(q=>toXZ(q[2],q[3]));if(rides.some(([rx,rz])=>inPoly(rx,rz,P)||Math.hypot(rx-cx,rz-cz)<Math.max(o.hu,o.hv)+3)){W.colliders.pop();continue}}
   if(b.nm==='컨벤션센터'){push('wModern',extrude(P,9));push('roofFlat',extrude(P,0.6,9));continue}
   const thatch=zn==='min'&&area<140&&rnd()<0.55;const wallH=thatch?2.5:(area>500?4.6:3.3);const base=0.45;
   if(zn==='sang'&&W.facadeMats){facadeWalls(o,base+wallH,'facade'+(1+((rnd()*W.facadeMats.length)|0)))}else{push('stone',extrude(P,base));push(zn==='sang'?'wShop':(thatch?'wMud':(W.houseMats?'house'+(1+((rnd()*W.houseMats.length)|0)):'wPlain')),extrude(P,wallH,base))}
@@ -243,7 +244,7 @@ W.buildEntrance=()=>{
 W.boothGroups=[];
 W.buildBooths=(B)=>{
  /* 안내소 건물 OSM: (-28,-14)(-11,-4)(-8,-9)(-26,-19) — 남동쪽 긴 면을 따라 배치 */
- const p0=[-26,-19],p1=[-8,-9],ctr=[-18,-11.5];const mid=[(p0[0]+p1[0])/2,(p0[1]+p1[1])/2];let ox=mid[0]-ctr[0],oz=mid[1]-ctr[1];const ol=Math.hypot(ox,oz);ox/=ol;oz/=ol;
+ const p0=[-28,-14],p1=[-11,-4],ctr=[-18,-11.5];const mid=[(p0[0]+p1[0])/2,(p0[1]+p1[1])/2];let ox=mid[0]-ctr[0],oz=mid[1]-ctr[1];const ol=Math.hypot(ox,oz);ox/=ol;oz/=ol;
  const zone=new THREE.Group();zone.position.set(mid[0]+ox*1.6,0,mid[1]+oz*1.6);zone.rotation.y=Math.atan2(ox,oz);S.add(zone);W.boothZone=zone;
  /* zone 로컬: x=길이방향, z=+ 바깥쪽(정면) */
  const aw=M({color:0xe9e1cf,transparent:true,opacity:.42,side:THREE.DoubleSide,depthWrite:false});
