@@ -5,7 +5,7 @@ const look={yaw:0,pitch:0},keys={},joy={x:0,y:0};
 const GATE={x:-3.7,z:-3.8,ry:-Math.atan2(4,7)};
 const gN=()=>({x:Math.sin(GATE.ry),z:Math.cos(GATE.ry)});
 function views(){const n=gN(),px=-n.z,pz=n.x;return{
- all:[[-160,300,320],[300,0,-120]],start:[[-95,62,118],[40,0,-45]],
+ all:[[-160,300,320],[300,0,-120]],start:[[-95,62,118],[40,0,-45]],start_m:[[-70,92,150],[25,0,-35]],
  gate:[[GATE.x+n.x*24+px*4,4.2,GATE.z+n.z*24+pz*4],[GATE.x,3.2,GATE.z]],
  sang:[[20,26,40],[70,0,-40]],
  min:[[400,45,-150],[470,0,-235]],
@@ -109,7 +109,7 @@ let last=performance.now();
 function loop(now){if(!running)return;requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;
  if(tw){const k=Math.min(1,(now-tw.t0)/tw.ms),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;C.position.lerpVectors(tw.fp,tw.p,e);O.target.lerpVectors(tw.ft,tw.t,e);if(k>=1)tw=null}
  if(mode==='walk')walkStep(dt);else O.update();W.focus=mode==='walk'?C.position:O.target;W.update(now/1000,dt);W.renderer.render(W.scene,C);updLabels()}
-V.resume=function(arg){if(!inited)return;running=true;resize();last=performance.now();requestAnimationFrame(loop);if(arg==='booth')go('booth');else if(arg==='start')go('start',true);else if(arg)go(arg)};
+V.resume=function(arg){if(!inited)return;running=true;resize();last=performance.now();requestAnimationFrame(loop);if(arg==='booth')go('booth');else if(arg==='start')go(innerWidth<innerHeight?'start_m':'start',true);else if(arg)go(arg)};
 V.pause=function(){running=false;if(mode==='walk')setWalk(false)};
 V.go=go;V.walkAt=walkAt;
 /* 장소 포커스 · 3D 길안내 */

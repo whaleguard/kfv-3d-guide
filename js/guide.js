@@ -285,6 +285,7 @@ function showCourse(k){const c=I.courses[k];const pts=c.stops.map(byT).filter(Bo
 /* ---------- 모바일 시트 · 하단 탭 ---------- */
 function setSheet(full){sheetFull=full;document.body.classList.toggle('sheet-full',full)}
 $('#sheetH').onclick=()=>setSheet(!sheetFull);
+$('#side').addEventListener('click',e=>{if(MOB()&&!sheetFull&&!e.target.closest('#sheetH'))setSheet(true)},true);
 (()=>{let y0=null;const h=$('#sheetH');h.addEventListener('pointerdown',e=>{y0=e.clientY});addEventListener('pointerup',e=>{if(y0==null)return;const dy=e.clientY-y0;if(dy<-30)setSheet(true);else if(dy>30)setSheet(false);y0=null})})();
 $$('#bnav [data-b]').forEach(b=>b.onclick=()=>{const k=b.dataset.b;$$('#bnav [data-b]').forEach(x=>x.classList.toggle('on',x===b));detail=null;if(k==='map'){tab='shows';setSheet(false);if(mode!=='3d')setMode('3d')}else{tab={shows:'shows',explore:'explore',info:'info'}[k];setSheet(true)}renderPanel();$('#panel').scrollTop=0});
 function syncChips(){$('#mchips').innerHTML=chipsHTML();$$('#mchips [data-c]').forEach(b=>b.onclick=()=>{chip=chip===b.dataset.c?'':b.dataset.c;syncChips();refreshMarkers();if(chip){tab='places';detail=null;renderPanel()}})}
@@ -317,7 +318,7 @@ let loading3D=null;
 function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 async function load3D(arg){if(window.V3D){V3D.resume(arg);return}if(loading3D)return;$('#load3d').classList.add('show');
  loading3D=(async()=>{const B='https://cdn.jsdelivr.net/npm/three@0.128.0/';await loadScript(B+'build/three.min.js');await Promise.all([loadScript(B+'examples/js/controls/OrbitControls.js'),loadScript(B+'examples/js/objects/Sky.js'),loadScript(B+'examples/js/utils/BufferGeometryUtils.js')]);
-  if(!window.BOOTH_IMG)loadScript('data/booth-img.js').catch(()=>{});await loadScript('data/people.js?v=6').catch(()=>{});await loadScript('data/water.js?v=1').catch(()=>{});await loadScript('data/rides.js?v=1').catch(()=>{});await loadScript('js/world.js?v=8');await loadScript('js/real.js?v=8');await loadScript('js/view3d.js?v=8');
+  if(!window.BOOTH_IMG)loadScript('data/booth-img.js').catch(()=>{});await loadScript('data/people.js?v=6').catch(()=>{});await loadScript('data/water.js?v=1').catch(()=>{});await loadScript('data/rides.js?v=1').catch(()=>{});await loadScript('js/world.js?v=8');await loadScript('js/real.js?v=8');await loadScript('js/view3d.js?v=9');
   await V3D.init({host:$('#v3d'),labels:$('#labels3d'),places,I,g,nm,evLabel,onPick:p=>openDetail(p),ico});$('#load3d').classList.remove('show');V3D.resume(arg)})();
  loading3D.catch(e=>{console.error(e);$('#load3d').textContent='3D error';})}
 $$('#t3d [data-v]').forEach(b=>b.onclick=()=>window.V3D&&V3D.view(b.dataset.v,b));
