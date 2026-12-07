@@ -134,7 +134,7 @@ function zoneOf(x,z){if(x>=-45&&x<=175&&z>=-125&&z<=80)return 'sang';if(x>=180&&
 W.zoneOf=zoneOf;
 W.buildBuildings=()=>{
  for(const b of W.osm.b){const P=b.P;if(P.length<4)continue;const o=obb(P);const area=o.hu*o.hv*4;const cx=o.cx,cz=o.cz;const zn=zoneOf(cx,cz);
-  W.colliders.push(o);
+  if(b.nm!=='입구')W.colliders.push(o);
   if(b.nm==='입구'||b.nm==='매표소')continue; // 별도 상세 모델
   if(zn==='out'&&area>350&&!/국악당|문화의전당/.test(b.nm)){const h=8+Math.min(18,area/90);push('wModern',extrude(P,h));push('roofFlat',extrude(P,0.4,h));continue}
   if(zn==='nori'&&area>60){const h=area>300?7:4.5;push('wNori',extrude(P,h));push(rnd()<.5?'roofRed':'roofBlue',extrude(P,0.5,h));continue}
@@ -181,7 +181,7 @@ W.buildTrees=()=>{
  for(let x=-480;x<=980;x+=8.5)for(let z=-560;z<=620;z+=8.5){const jx=x+(rnd()-.5)*6,jz=z+(rnd()-.5)*6;if(W.clear&&W.clear.some(([cx,cz])=>Math.hypot(jx-cx,jz-cz)<11))continue;
   let g=W.isGreen(jx,jz);const inWood=W.osm.wood.some(P=>inPoly(jx,jz,P));if(g===null)g=inWood&&rnd()<.6;if(!g&&!inWood)continue;if(!g&&inWood&&rnd()<.5)continue;
   const zn=zoneOf(jx,jz);if(zn==='nori'&&rnd()<.6)continue;if(W.osm.park.some(P=>inPoly(jx,jz,P)))continue;if(blocked(jx,jz))continue;
-  const r=rnd();const k=r<0.3?'pine':r<0.62?'leaf':'bare';pts[k].push([jx,jz,k==='pine'?6+rnd()*6:8+rnd()*8])}
+  const r=rnd();const k=r<0.32?'pine':r<0.44?'leaf':'bare';pts[k].push([jx,jz,k==='pine'?6+rnd()*6:8+rnd()*8])}
  const dummy=new THREE.Object3D();
  for(const k of ['bare','leaf','pine']){const arr=pts[k];if(!arr.length)continue;const im=new THREE.InstancedMesh(k==='pine'?pineG:crossG,k==='pine'?M({color:0x34492f,roughness:1}):mk(k==='leaf'?leaf:bare),arr.length);
   arr.forEach(([x,z,h],i)=>{const s=k==='pine'?h*0.9:h;dummy.position.set(x,0,z);dummy.rotation.y=rnd()*6.28;dummy.scale.set(k==='pine'?s*0.8:s*0.9,s,k==='pine'?s*0.8:s*0.9);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix)});
@@ -206,7 +206,7 @@ W.smallRoof=smallRoof;
 /* ---------- 정문(대관문)·매표소·안내판 — 현장 사진 기준 ---------- */
 W.buildEntrance=()=>{
  /* 입구 footprint (-9,-3)(-2,1)(2,-4)(-6,-9) → 중심 (-3.75,-3.75), 방향 */
- const g=new THREE.Group();g.position.set(-3.7,0,-3.8);g.rotation.y=-Math.atan2(4,7)-Math.PI/2+0.05;S.add(g);
+ const g=new THREE.Group();g.position.set(-3.7,0,-3.8);g.rotation.y=-Math.atan2(4,7);S.add(g);
  const Wd=19,D=4.6,H=4.3;
  box(Wd+2,.3,D+3,mat.stone,0,.15,0,g);
  [-Wd/2+.4,-4.3,-2.3,2.3,4.3,Wd/2-.4].forEach(x=>[-D/2+.3,D/2-.3].forEach(z=>box(.46,H,.46,mat.wood,x,H/2+.3,z,g)));
