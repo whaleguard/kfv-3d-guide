@@ -102,16 +102,18 @@ function bindInput(){const cv=W.renderer.domElement;let drag=null;
  jb.addEventListener('pointerdown',e=>{jid=e.pointerId;jb.setPointerCapture(jid);jm(e);e.stopPropagation()});jb.addEventListener('pointermove',e=>{if(e.pointerId===jid)jm(e)});jb.addEventListener('pointerup',()=>{jid=null;joy.x=joy.y=0;jk.style.transform=''})}
 function blocked(x,z){for(const o of W.colliders){const dx=x-o.cx,dz=z-o.cz;if(Math.abs(dx)>50||Math.abs(dz)>50)continue;const c=Math.cos(o.a),s=Math.sin(o.a);if(Math.abs(dx*c+dz*s)<o.hu+.35&&Math.abs(-dx*s+dz*c)<o.hv+.35)return true}return false}
 function walkStep(dt){const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y,r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x;
- if(keys.KeyQ)look.yaw+=dt*1.6;if(keys.KeyE)look.yaw-=dt*1.6;const sp=(keys.ShiftLeft?12:4)*dt;const sx=-Math.sin(look.yaw),sz=-Math.cos(look.yaw);
+ if(keys.KeyQ)look.yaw+=dt*1.6;if(keys.KeyE)look.yaw-=dt*1.6;const sp=(keys.ShiftLeft?12:(Math.abs(joy.x)+Math.abs(joy.y)>0?5:4))*dt;const sx=-Math.sin(look.yaw),sz=-Math.cos(look.yaw);
  const nx=C.position.x+(sx*f-sz*r)*sp,nz=C.position.z+(sz*f+sx*r)*sp;if(!blocked(nx,C.position.z))C.position.x=nx;if(!blocked(C.position.x,nz))C.position.z=nz;C.position.y=1.65;C.rotation.set(look.pitch,look.yaw,0,'YXZ')}
 /* 루프 */
 let last=performance.now();
-function loop(now){if(!running)return;requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;
+function loop(now){if(!running)return;requestAnimationFrame(loop);const dt=Math.min(.1,(now-last)/1000);last=now;
  if(tw){const k=Math.min(1,(now-tw.t0)/tw.ms),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;C.position.lerpVectors(tw.fp,tw.p,e);O.target.lerpVectors(tw.ft,tw.t,e);if(k>=1)tw=null}
  if(mode==='walk')walkStep(dt);else O.update();W.focus=mode==='walk'?C.position:O.target;W.update(now/1000,dt);W.renderer.render(W.scene,C);updLabels()}
 V.resume=function(arg){if(!inited)return;running=true;resize();last=performance.now();requestAnimationFrame(loop);if(arg==='booth')go('booth');else if(arg==='start')go(innerWidth<innerHeight?'start_m':'start',true);else if(arg)go(arg)};
 V.pause=function(){running=false;if(mode==='walk')setWalk(false)};
 V.go=go;V.walkAt=walkAt;
+V.enter=function(){const n=gN();walkAt(GATE.x+n.x*16,GATE.z+n.z*16,GATE.x-n.x*20,GATE.z-n.z*20)};
+V.exitWalk=function(){setWalk(false);go(innerWidth<innerHeight?'start_m':'start')};
 /* 장소 포커스 · 3D 길안내 */
 V.focus=function(lat,lng){const [x,z]=W.toXZ(lat,lng);flyTo([x-28,34,z+40],[x,0,z])};
 let routeObj=null;
