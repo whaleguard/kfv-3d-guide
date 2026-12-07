@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;700&display=swap">
-<link rel="stylesheet" href="css/guide.css?v=7">
+<link rel="stylesheet" href="css/guide.css?v=8">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -86,6 +86,9 @@
  <button data-v="all" data-i="overview">전체 보기</button><button data-v="gate" data-i="gate">정문</button><button data-v="sang" data-i="zone_sang">상가마을</button><button data-v="min" data-i="zone_min">민속마을</button><button data-v="nori" data-i="zone_nori">놀이마을</button><button data-v="jang" data-i="zone_jang">장터</button><button data-v="walk" data-i="walk">걸어보기</button><button data-v="night" data-i="night">밤</button><button data-v="snow" data-i="snow">눈</button>
 </div>
 <div id="joy"><i></i></div>
+<button id="enter" type="button"><svg class="ico"><use href="#i-walk"/></svg><span data-i="enterGate">정문으로 입장하기</span></button>
+<button id="wexit" type="button">✕ <span data-i="exitWalk">나가기</span></button>
+<div id="whint"></div>
 
 <div id="sview" role="dialog" aria-modal="true">
  <div class="img"><img id="svimg" alt=""></div>
@@ -111,6 +114,6 @@
 <script src="data/route.js"></script>
 <script src="data/events.js?v=1"></script>
 <script src="js/i18n.js"></script>
-<script src="js/guide.js?v=9"></script>
+<script src="js/guide.js?v=10"></script>
 </body>
 </html>
