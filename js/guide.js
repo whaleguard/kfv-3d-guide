@@ -318,7 +318,7 @@ let loading3D=null;
 function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 async function load3D(arg){if(window.V3D){V3D.resume(arg);return}if(loading3D)return;$('#load3d').classList.add('show');
  loading3D=(async()=>{const B='https://cdn.jsdelivr.net/npm/three@0.128.0/';await loadScript(B+'build/three.min.js');await Promise.all([loadScript(B+'examples/js/controls/OrbitControls.js'),loadScript(B+'examples/js/objects/Sky.js'),loadScript(B+'examples/js/utils/BufferGeometryUtils.js')]);
-  if(!window.BOOTH_IMG)loadScript('data/booth-img.js').catch(()=>{});await loadScript('data/people.js?v=6').catch(()=>{});await loadScript('data/water.js?v=1').catch(()=>{});await loadScript('data/rides.js?v=1').catch(()=>{});await loadScript('js/world.js?v=9');await loadScript('js/real.js?v=10');await loadScript('js/view3d.js?v=11');
+  if(!window.BOOTH_IMG)loadScript('data/booth-img.js').catch(()=>{});await loadScript('data/people.js?v=6').catch(()=>{});await loadScript('data/water.js?v=1').catch(()=>{});await loadScript('data/rides.js?v=1').catch(()=>{});await loadScript('js/world.js?v=9');await loadScript('js/real.js?v=11');await loadScript('js/view3d.js?v=11');
   await V3D.init({host:$('#v3d'),labels:$('#labels3d'),places,I,g,nm,evLabel,onPick:p=>openDetail(p),onZone:z=>setEnterLabel(z),ico});$('#load3d').classList.remove('show');V3D.resume(arg)})();
  loading3D.catch(e=>{console.error(e);$('#load3d').textContent='3D error';})}
 $$('#t3d [data-v]').forEach(b=>b.onclick=()=>window.V3D&&V3D.view(b.dataset.v,b));

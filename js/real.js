@@ -82,6 +82,9 @@ W.buildRides=function(P){const AR=window.KFV_RIDE_AR||{};
  })}})();
 /* 주차장 상자 차량 제거(비현실적) */
 W.buildCars=function(){};
+W.buildLanterns=function(){};
+/* 걸을 때 카메라 바로 앞 사람 숨김 */
+(function nearHide(){requestAnimationFrame(nearHide);const c=W.camera,P=W.ppl;if(!c||!P)return;const walk=c.position.y<6;for(const sp of P){const d=(sp.position.x-c.position.x)**2+(sp.position.z-c.position.z)**2;sp.visible=!walk||d>12}})();
 /* 나무: GPT 실사 컷아웃(소나무·느티·감·대나무·향나무)을 3면 교차 평면 인스턴스로 */
 W.TREES={pine0:.657,pine1:.921,pine2:.744,zel0:.451,zel1:.587,persim:.786,bamboo:.748,juniper:.623};
 W.treeSprites=function(pts,keepWalk){const T=W.TREES,planes=[];for(let i=0;i<3;i++){const g=new THREE.PlaneGeometry(1,1);g.translate(0,.5,0);g.rotateY(i*Math.PI/3);planes.push(g)}
@@ -101,7 +104,7 @@ W.treeSprites=function(pts,keepWalk){const T=W.TREES,planes=[];for(let i=0;i<3;i
 W.buildPeopleReal=function(){const MF=window.KFV_PEOPLE;if(!MF||!W.cellAt)return false;const cache={};
  const mat=f=>{if(!cache[f]){const t=TL.load('tex/people/'+f);t.encoding=THREE.sRGBEncoding;cache[f]=new THREE.SpriteMaterial({map:t,alphaTest:.5,transparent:false,fog:true})}return cache[f]};
  let seed=99;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
- const mk=(it,x,z,h)=>{const sp=new THREE.Sprite(mat(it.f));const H=(h||it.h||1.7);sp.scale.set(H*it.ar,H,1);sp.center.set(.5,0);sp.position.set(x,0.05,z);S.add(sp);return sp};
+ const mk=(it,x,z,h)=>{const sp=new THREE.Sprite(mat(it.f));const H=(h||it.h||1.7);sp.scale.set(H*it.ar,H,1);sp.center.set(.5,0);sp.position.set(x,0.05,z);S.add(sp);(W.ppl=W.ppl||[]).push(sp);return sp};
  const okCell=(x,z)=>{const c=W.cellAt(x,z);return c===1||c===2};
  const pick=(zone,n,list,near)=>{let k=0,t=0;const out=[];while(k<n&&t<n*400){t++;let x,z;if(near){const q=near[(R()*near.length)|0];x=q[0]+(R()-.5)*24;z=q[1]+(R()-.5)*24}else{x=zone[0]+R()*(zone[1]-zone[0]);z=zone[2]+R()*(zone[3]-zone[2])}
    if(!okCell(x,z))continue;if(out.some(o=>Math.hypot(o[0]-x,o[1]-z)<2.2))continue;out.push([x,z]);k++}return out};
