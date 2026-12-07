@@ -15,7 +15,7 @@ W.applyReal=function(){const m=W.mat;
  m.ridge=M({color:0x2f3438,roughness:.7});
  if(W.houseTex){W.houseMats=W.houseTex.map((f,i)=>{const t=tex(f);t.wrapT=THREE.ClampToEdgeWrapping;const mm=M({map:t,roughness:.85});m['house'+(i+1)]=mm;return mm})}
  /* 흐린 12월 하늘 · 부드러운 빛 (사진 p01~p20) */
- R.toneMappingExposure=0.92;S.fog.color.set(0xc9ced2);S.fog.density=0.0007;
+ R.toneMappingExposure=1.0;S.fog.color.set(0xd3d8dc);S.fog.density=0.00045;
  S.children.forEach(o=>{if(o.isHemisphereLight){o.color.set(0xe9edf0);o.groundColor.set(0x7d7466);o.intensity=1.05}if(o.isDirectionalLight){o.intensity=1.05;o.color.set(0xf4f1ea);o.shadow.radius=4}})};
 /* 보행 격자 기반 실사 바닥: 상가 광장=보도블록, 길=흙길, 녹지=낙엽 바닥 */
 W.buildRealGround=function(){const RG=window.KFV_ROUTE;if(!RG)return;const KX=Math.cos(37.258115*Math.PI/180)*111320,KZ=110950,NT=2**RG.z;
@@ -121,5 +121,25 @@ W.buildPeopleReal=function(){const MF=window.KFV_PEOPLE;if(!MF||!W.cellAt)return
   const troupe=[];for(let k=0;k<Math.max(10,PR.length);k++){const it=PR[k%PR.length];troupe.push({sp:mk(it,0,0,it.h),off:k*2.6,side:(k%2?1.1:-1.1)})}
   W.anim.push((t)=>{troupe.forEach(o=>{const d=t*0.9-o.off;const [x,z]=at(d);const [x2,z2]=at(d+.5);const nx=-(z2-z),nz=x2-x,l=Math.hypot(nx,nz)||1;o.sp.position.set(x+nx/l*o.side,0.05+Math.abs(Math.sin(t*5+o.off))*0.05,z+nz/l*o.side)})})}
  return true};
+
+
+/* ---------- 민속 소품 (GPT 시트) ---------- */
+W.PROPS={jars:[1.387,1.0],jige:[.671,1.6],cart:[1.724,1.4],straw:[1.299,1.2],wood:[.941,1.3],well:[.887,2.4],sotdae:[.232,3.5],jangseung:[.602,2.6]};
+W.buildProps=function(){if(!W.cellAt||W._props)return;W._props=1;const cache={};
+ const mat=n=>{if(!cache[n]){const t=TL.load('tex/props/'+n+'.webp');t.encoding=THREE.sRGBEncoding;cache[n]=new THREE.SpriteMaterial({map:t,alphaTest:.5,transparent:false,fog:true})}return cache[n]};
+ let seed=4242;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ const walk=(x,z)=>{const c=W.cellAt(x,z);return c===1||c===2};
+ const edge=(x,z)=>{const c=W.cellAt(x,z);if(!(c===3||c===6||c===8))return false;for(const[dx,dz]of[[2,0],[-2,0],[0,2],[0,-2]])if(walk(x+dx,z+dz))return true;return false};
+ const used=[];const far=(x,z,d)=>used.every(u=>(u[0]-x)**2+(u[1]-z)**2>d*d);
+ const put=(n,x,z)=>{const[ar,h0]=W.PROPS[n];const h=h0*(.9+R()*.2);const sp=new THREE.Sprite(mat(n));sp.center.set(.5,0);sp.scale.set(h*ar,h,1);sp.position.set(x,.03,z);S.add(sp);used.push([x,z])};
+ const cand=[];for(let x=175;x<=775;x+=3)for(let z=-495;z<-28;z+=3){const jx=x+R()*2-1,jz=z+R()*2-1;if(edge(jx,jz))cand.push([jx,jz])}
+ for(let i=cand.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[cand[i],cand[j]]=[cand[j],cand[i]]}
+ const bag=['jars','jars','jars','straw','straw','wood','wood','jige','cart','well','sotdae','jangseung'];let n=0;
+ for(const[x,z]of cand){if(n>=140)break;const k=bag[n%bag.length];const gap=(k==='well'||k==='jangseung'||k==='sotdae')?25:7;if(!far(x,z,gap))continue;
+  if(k==='jangseung'){put(k,x,z);put(k,x+1.1,z+.2)}else put(k,x,z);n++}
+ /* 상가·광장 쪽 장독 몇 개 */
+ let m=0;for(let x=-40;x<=170&&m<12;x+=4)for(let z=-120;z<=75&&m<12;z+=4){if(R()<.15&&edge(x,z)&&far(x,z,14)){put(R()<.6?'jars':'straw',x,z);m++}}
+ W.propCount=used.length};
+(function(){const ob=W.buildPeopleReal;W.buildPeopleReal=function(){try{W.buildProps()}catch(e){console.warn('props',e)}return ob.apply(this,arguments)}})();
 
 })();

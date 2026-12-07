@@ -318,7 +318,7 @@ let loading3D=null;
 function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 async function load3D(arg){if(window.V3D){V3D.resume(arg);return}if(loading3D)return;$('#load3d').classList.add('show');
  loading3D=(async()=>{const B='https://cdn.jsdelivr.net/npm/three@0.128.0/';await loadScript(B+'build/three.min.js');await Promise.all([loadScript(B+'examples/js/controls/OrbitControls.js'),loadScript(B+'examples/js/objects/Sky.js'),loadScript(B+'examples/js/utils/BufferGeometryUtils.js')]);
-  if(!window.BOOTH_IMG)loadScript('data/booth-img.js').catch(()=>{});await loadScript('data/people.js?v=6').catch(()=>{});await loadScript('data/water.js?v=1').catch(()=>{});await loadScript('data/rides.js?v=1').catch(()=>{});await loadScript('js/world.js?v=9');await loadScript('js/real.js?v=9');await loadScript('js/view3d.js?v=11');
+  if(!window.BOOTH_IMG)loadScript('data/booth-img.js').catch(()=>{});await loadScript('data/people.js?v=6').catch(()=>{});await loadScript('data/water.js?v=1').catch(()=>{});await loadScript('data/rides.js?v=1').catch(()=>{});await loadScript('js/world.js?v=9');await loadScript('js/real.js?v=10');await loadScript('js/view3d.js?v=11');
   await V3D.init({host:$('#v3d'),labels:$('#labels3d'),places,I,g,nm,evLabel,onPick:p=>openDetail(p),onZone:z=>setEnterLabel(z),ico});$('#load3d').classList.remove('show');V3D.resume(arg)})();
  loading3D.catch(e=>{console.error(e);$('#load3d').textContent='3D error';})}
 $$('#t3d [data-v]').forEach(b=>b.onclick=()=>window.V3D&&V3D.view(b.dataset.v,b));
@@ -354,5 +354,17 @@ setInterval(()=>{const box=$('#wnear');if(!document.body.classList.contains('wal
  if(!top.length){box.classList.remove('show');return}
  box.innerHTML=`<b>${esc(g('nearby'))}</b>`+top.map(([p,d])=>`<button data-np="${p.i}"><i style="background:${CAT[p.type][1]}"></i>${esc(pname(p))}<small>${Math.round(d)}m</small></button>`).join('');box.classList.add('show');
  box.querySelectorAll('[data-np]').forEach(b=>b.onclick=()=>{const p=places[+b.dataset.np];if(window.V3D&&V3D.exitWalk)V3D.exitWalk();setTimeout(()=>openDetail(p),600)})},800);
+
+/* 걷기 모드 미니맵: 보행 격자(흰 길) + 물 + 내 위치·방향, 주변 공연·행사 점 */
+const MM=(()=>{const c=document.createElement('canvas');c.width=GW;c.height=GH;const x=c.getContext('2d');const im=x.createImageData(GW,GH);
+ for(let i=0;i<GW*GH;i++){const v=COST[i];let r=0,g=0,b=0,a=0;if(v===1||v===2){r=246;g=240;b=226;a=255}else if(v===3){r=168;g=172;b=130;a=200}else if(v===6||v===8){r=120;g=128;b=96;a=170}else{r=70;g=78;b=62;a=150}im.data[i*4]=r;im.data[i*4+1]=g;im.data[i*4+2]=b;im.data[i*4+3]=a}
+ x.putImageData(im,0,0);return c})();
+setInterval(()=>{const cv=$('#wmap');if(!document.body.classList.contains('walking')||!window.WORLD||!WORLD.camera)return;const g2=cv.getContext('2d'),S=cv.width;
+ const C=WORLD.camera.position;const KX=Math.cos(37.258115*Math.PI/180)*111320;const la=37.258115-C.z/110950,ln=127.116586+C.x/KX;const [cx,cy]=ll2c(la,ln);
+ const span=90/CELLM;g2.clearRect(0,0,S,S);g2.save();g2.beginPath();g2.arc(S/2,S/2,S/2-2,0,7);g2.clip();g2.fillStyle='#4a5440';g2.fillRect(0,0,S,S);
+ g2.imageSmoothingEnabled=false;g2.drawImage(MM,cx-span/2,cy-span/2,span,span,0,0,S,S);
+ places.filter(p=>p.type==='PERFORMANCE'||p.type==='EVENT'||p.type==='AI_ZONE'||/화장실/.test(p.t)).forEach(p=>{const [px,py]=ll2c(p.lat,p.lng);const u=(px-cx)/span*S+S/2,v=(py-cy)/span*S+S/2;if(u<0||v<0||u>S||v>S)return;g2.fillStyle=CAT[p.type][1];g2.beginPath();g2.arc(u,v,7,0,7);g2.fill();g2.strokeStyle='#fff';g2.lineWidth=2;g2.stroke()});
+ const d=new THREE.Vector3();WORLD.camera.getWorldDirection(d);const ang=Math.atan2(d.x,-d.z);g2.translate(S/2,S/2);g2.rotate(ang);g2.fillStyle='#2f6bff';g2.strokeStyle='#fff';g2.lineWidth=3;g2.beginPath();g2.moveTo(0,-18);g2.lineTo(12,12);g2.lineTo(0,5);g2.lineTo(-12,12);g2.closePath();g2.fill();g2.stroke();g2.restore();
+ g2.strokeStyle='rgba(255,255,255,.9)';g2.lineWidth=4;g2.beginPath();g2.arc(S/2,S/2,S/2-2,0,7);g2.stroke();g2.fillStyle='#fff';g2.font='bold 22px sans-serif';g2.textAlign='center';g2.fillText('N',S/2,26)},250);
 window.__g={map,places,openDetail,startRoute,setMode,toggleAlarm,openSV,refreshMarkers,setLang,get mode(){return mode}};
 })();
