@@ -275,6 +275,20 @@ body.m3d #labels3d{display:block}
  #joy{bottom:calc(64px + var(--sheet,214px) + 70px)}
  #sview .mm{display:none}
  #sview .nav{width:42px;height:42px}
+ /* 모바일 정리: 헤더 줄바꿈 방지 · 3D 화면 최대 · 하단 안내는 접힌 상태로 시작 */
+ .logo{min-width:0;flex:1 1 auto;overflow:hidden}.logo b{white-space:nowrap;font-size:17px}.logo small{display:none}
+ .buy{white-space:nowrap;flex:none}#langSel{flex:none}
+ #msearch .chips{display:none}
+ #msearch .search{height:40px}
+ #t3d{top:calc(var(--hh) + 58px)!important;padding:3px}
+ #t3d button{height:32px;font-size:12.5px}
+ body:not(.sheet-full){--sheet:104px}
+ body:not(.sheet-full) #panel .nx .ph,body:not(.sheet-full) #panel .nx .loc,body:not(.sheet-full) #panel .nx .more{display:none!important}
+ body:not(.sheet-full) #panel .nx .bd{padding:2px 4px}
+ body:not(.sheet-full) #panel .nx h2{font-size:18px;margin:0 0 4px}
+ body:not(.sheet-full) #panel .nx .pills{margin:0}
+ body:not(.sheet-full) #panel .nx{box-shadow:none;border:0;background:transparent}
+ body:not(.sheet-full) #panel{overflow:hidden}
 }
 #langSel{display:none}
 .nx .more{display:none}
@@ -288,3 +302,5 @@ body.m3d #labels3d{display:block}
 .evh i{width:10px;height:10px;border-radius:3px;background:var(--c)}.evh small{margin-left:auto;font-weight:600;color:#8a8577;font-size:12px}
 .evg .plist li .tx small{display:flex;align-items:center;gap:4px}.evg .plist li .tx small svg{width:12px;height:12px}
 .booths .bimg{display:block;height:96px;width:100%;object-fit:contain;margin:0 auto 6px;background:linear-gradient(#f3efe6,#e9e2d3);border-radius:8px}
+
+@media (max-width:400px){.buy [data-i=buy]{display:none}.buy{padding:7px 9px}}
