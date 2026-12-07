@@ -132,6 +132,11 @@ const buckets={};function push(mt,g){(buckets[mt]=buckets[mt]||[]).push(g)}
 function extrude(P,h,y0=0){const sh=new THREE.Shape(P.map(([x,z])=>new THREE.Vector2(x,-z)));const g=new THREE.ExtrudeGeometry(sh,{depth:h,bevelEnabled:false});g.rotateX(-Math.PI/2);g.translate(0,y0,0);return g}
 function zoneOf(x,z){if(x>=-45&&x<=175&&z>=-125&&z<=80)return 'sang';if(x>=180&&x<=430&&z>=-25&&z<=150)return 'nori';if(x>=170&&x<=780&&z>=-500&&z<-25)return 'min';if(x>=-50&&x<=780&&z>=-500&&z<=160)return 'park';return 'out'}
 W.zoneOf=zoneOf;
+function facadeWalls(o,H,key){const c=Math.cos(o.a),s=Math.sin(o.a);const L=(x,z)=>[c*x-s*z+o.cx,s*x+c*z+o.cz];
+ const P=[L(-o.hu,-o.hv),L(o.hu,-o.hv),L(o.hu,o.hv),L(-o.hu,o.hv)];const pos=[],uv=[],idx=[];
+ for(let i=0;i<4;i++){const a=P[i],b=P[(i+1)%4];const len=Math.hypot(b[0]-a[0],b[1]-a[1]);const n=Math.max(1,Math.round(len/(H*2.24)));const k=pos.length/3;
+  pos.push(a[0],0,a[1],b[0],0,b[1],b[0],H,b[1],a[0],H,a[1]);uv.push(0,0,n,0,n,1,0,1);idx.push(k,k+2,k+1,k,k+3,k+2)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();push(key,g)}
 W.buildBuildings=()=>{
  for(const b of W.osm.b){const P=b.P;if(P.length<4)continue;const o=obb(P);const area=o.hu*o.hv*4;const cx=o.cx,cz=o.cz;const zn=zoneOf(cx,cz);
   if(b.nm!=='입구')W.colliders.push(o);
@@ -140,7 +145,7 @@ W.buildBuildings=()=>{
   if(zn==='nori'&&area>60){const h=area>300?7:4.5;push('wNori',extrude(P,h));push(rnd()<.5?'roofRed':'roofBlue',extrude(P,0.5,h));continue}
   if(b.nm==='컨벤션센터'){push('wModern',extrude(P,9));push('roofFlat',extrude(P,0.6,9));continue}
   const thatch=zn==='min'&&area<140&&rnd()<0.55;const wallH=thatch?2.5:(area>500?4.6:3.3);const base=0.45;
-  push('stone',extrude(P,base));push(zn==='sang'?'wShop':(thatch?'wMud':'wPlain'),extrude(P,wallH,base));
+  if(zn==='sang'&&W.facadeMats){facadeWalls(o,base+wallH,'facade'+(1+((rnd()*W.facadeMats.length)|0)))}else{push('stone',extrude(P,base));push(zn==='sang'?'wShop':(thatch?'wMud':(W.houseMats?'house'+(1+((rnd()*W.houseMats.length)|0)):'wPlain')),extrude(P,wallH,base))}
   const rh=thatch?Math.min(2.6,o.hv*0.9+0.8):Math.min(4.2,o.hv*0.75+1.1);
   const r=hipRoof(o,base+wallH-0.15,rh,thatch?0.7:1.15,thatch?'thatch':'tile');push(thatch?'thatch':'tile',r.g);if(r.ridge)push('ridge',r.ridge);
  }
@@ -165,7 +170,7 @@ W.buildWater=()=>{
 
 /* ---------- 나무 (위성사진 녹지 + OSM 숲) ---------- */
 function treeTexture(kind){return canvasTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);
- const col=kind==='leaf'?'#4a3426':'#3d332c';
+ const col=kind==='leaf'?'#5b5048':'#57504a';
  function br(x,y,a,l,wd,d){if(d===0||l<4)return;const x2=x+Math.cos(a)*l,y2=y-Math.sin(a)*l;g.strokeStyle=col;g.lineWidth=wd;g.lineCap='round';g.beginPath();g.moveTo(x,y);g.lineTo(x2,y2);g.stroke();
   const n=d>3?3:2;for(let i=0;i<n;i++)br(x2,y2,a+(Math.random()-.5)*1.3,l*(0.62+Math.random()*.18),wd*0.66,d-1)}
  br(w/2,h,Math.PI/2,h*0.3,10,7);
@@ -181,7 +186,8 @@ W.buildTrees=()=>{
  for(let x=-480;x<=980;x+=8.5)for(let z=-560;z<=620;z+=8.5){const jx=x+(rnd()-.5)*6,jz=z+(rnd()-.5)*6;if(W.clear&&W.clear.some(([cx,cz])=>Math.hypot(jx-cx,jz-cz)<11))continue;
   let g=W.isGreen(jx,jz);const inWood=W.osm.wood.some(P=>inPoly(jx,jz,P));if(g===null)g=inWood&&rnd()<.6;if(!g&&!inWood)continue;if(!g&&inWood&&rnd()<.5)continue;
   const zn=zoneOf(jx,jz);if(zn==='nori'&&rnd()<.6)continue;if(W.osm.park.some(P=>inPoly(jx,jz,P)))continue;if(blocked(jx,jz))continue;
-  const r=rnd();const k=r<0.32?'pine':r<0.44?'leaf':'bare';pts[k].push([jx,jz,k==='pine'?6+rnd()*6:8+rnd()*8])}
+  const r=rnd();const k=r<0.32?'pine':r<0.44?'leaf':'bare';if(k==='pine'&&zn==='sang')continue;if(k!=='pine'&&zn!=='out'&&W.parkTreeSpots){W.parkTreeSpots.push([jx,jz,8+rnd()*8]);continue}pts[k].push([jx,jz,k==='pine'?6+rnd()*6:8+rnd()*8])}
+ if(W.treeSprites&&W.treeSprites(pts)){W.treeCount=pts.bare.length+pts.leaf.length+pts.pine.length;return}
  const dummy=new THREE.Object3D();
  for(const k of ['bare','leaf','pine']){const arr=pts[k];if(!arr.length)continue;const im=new THREE.InstancedMesh(k==='pine'?pineG:crossG,k==='pine'?M({color:0x34492f,roughness:1}):mk(k==='leaf'?leaf:bare),arr.length);
   arr.forEach(([x,z,h],i)=>{const s=k==='pine'?h*0.9:h;dummy.position.set(x,0,z);dummy.rotation.y=rnd()*6.28;dummy.scale.set(k==='pine'?s*0.8:s*0.9,s,k==='pine'?s*0.8:s*0.9);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix)});

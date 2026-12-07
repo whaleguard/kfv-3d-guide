@@ -8,6 +8,9 @@ function views(){const n=gN(),px=-n.z,pz=n.x;return{
  all:[[-160,300,320],[300,0,-120]],
  gate:[[GATE.x+n.x*24+px*4,4.2,GATE.z+n.z*24+pz*4],[GATE.x,3.2,GATE.z]],
  sang:[[20,26,40],[70,0,-40]],
+ min:[[400,45,-150],[470,0,-235]],
+ nori:[[250,40,130],[300,0,55]],
+ jang:[[640,40,-120],[705,0,-200]],
  booth:null}}
 function size(){const r=host.getBoundingClientRect();return [Math.max(1,r.width),Math.max(1,r.height)]}
 function resize(){const [w,h]=size();W.renderer.setSize(w,h,false);W.renderer.domElement.style.width=w+'px';W.renderer.domElement.style.height=h+'px';C.aspect=w/h;C.updateProjectionMatrix()}
@@ -17,13 +20,13 @@ V.init=async function(o){ctx=o;host=o.host;labels=o.labels;places=o.places;W=win
  W.toXZ=W.toXZ||((la,ln)=>[(ln-127.116586)*Math.cos(37.258115*Math.PI/180)*111320,(37.258115-la)*110950]);
  const osm=await fetch('data/osm.txt').then(r=>r.text());W.parseOSM(osm);
  try{await W.loadGround()}catch(e){console.warn(e)}
+ if(W.applyReal)W.applyReal();if(W.buildRealGround)try{W.buildRealGround()}catch(e){console.warn('ground',e)}
  W.buildBuildings();W.buildWater();W.buildEntrance();W.buildBooths(o.I.booths);
- try{addPlaza()}catch(e){console.warn('plaza',e)}
  W.buildRides(KFV_PLACES);W.buildSigns(KFV_PLACES,t=>t.replace(/ \(.+\)$/,''));W.buildLanterns();
  const pts=places.filter(p=>p.type!=='CONVENIENCE_FACILITY'&&p.type!=='GROUP_EXPERIENCE').map(p=>W.toXZ(p.lat,p.lng));
  const n=gN();for(let k=-2;k<=34;k+=2)pts.push([GATE.x+n.x*k,GATE.z+n.z*k]);[[0,0],[-15,-10],[10,5]].forEach(q=>pts.push(q));
- W.clear=pts;W.buildTrees();W.buildCars&&W.buildCars();
- const spots=pts.filter(q=>W.zoneOf(q[0],q[1])!=='out');for(let i=0;i<20;i++)spots.push([20+i*4,-30+(i%5)*6]);W.buildPeople(spots);
+ W.clear=pts;W.parkTreeSpots=[];W.buildTrees();try{addPlaza()}catch(e){console.warn('plaza',e)}W.buildCars&&W.buildCars();
+ const spots=pts.filter(q=>W.zoneOf(q[0],q[1])!=='out');for(let i=0;i<20;i++)spots.push([20+i*4,-30+(i%5)*6]);if(!(W.buildPeopleReal&&W.buildPeopleReal()))W.buildPeople(spots);
  [[30,-30],[90,-50],[130,-70],[60,-10],[290,40],[400,-240],[700,-190],[-20,10]].forEach(([x,z])=>W.addNightLight(x,z));
  buildLabels();bindInput();inited=true;go('all',true)};
 /* 상가마을 광장: 실제 보행면(네이버 지도 바탕 격자)에만 보도블록 · 고목 · 원형 화단 · 색동 천등 (현장 사진 p01~p20, GPT 분석 사양) */
@@ -39,20 +42,24 @@ function addPlaza(){const RG=window.KFV_ROUTE;if(!RG)return;const S=W.scene;cons
  const X0=-30,X1=200,Z0=-130,Z1=30,st=1.9;const pos=[],uv=[],idx=[];let vi=0;const walk=[];
  for(let z=Z0;z<Z1;z+=st){let run=null;for(let x=X0;x<=X1;x+=st){const ok=x<X1&&cellAt(x+st/2,z+st/2)===1;if(ok){walk.push([x+st/2,z+st/2]);if(!run)run=x}else if(run!==null){const a=run,b=x;pos.push(a,0.04,z,b,0.04,z,b,0.04,z+st,a,0.04,z+st);uv.push(a/2,-z/2,b/2,-z/2,b/2,-(z+st)/2,a/2,-(z+st)/2);idx.push(vi,vi+2,vi+1,vi,vi+3,vi+2);vi+=4;run=null}}}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
- const pm=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:tex,roughness:.95,metalness:0,polygonOffset:true,polygonOffsetFactor:-2}));pm.receiveShadow=true;S.add(pm);
+ /* 바닥은 real.js(buildRealGround)에서 */
  /* 고목: 광장 보행면 위 건물에서 떨어진 자리 */
  const blockedB=(x,z,m)=>W.colliders.some(o=>{const dx=x-o.cx,dz=z-o.cz;if(Math.abs(dx)>40||Math.abs(dz)>40)return false;const c=Math.cos(o.a),s=Math.sin(o.a);return Math.abs(dx*c+dz*s)<o.hu+m&&Math.abs(-dx*s+dz*c)<o.hv+m});
  let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
  const spots=[];walk.filter(([x,z])=>x>2&&x<130&&z>-95&&z<12).forEach(([x,z])=>{if(R()>.18)return;if(blockedB(x,z,5))return;if(Math.hypot(x+3.7,z+3.8)<16)return;if(spots.some(s=>Math.hypot(s[0]-x,s[1]-z)<17))return;spots.push([x,z])});
- const bark=new THREE.MeshStandardMaterial({color:0x3b342d,roughness:1});const twig=new THREE.MeshStandardMaterial({color:0x2e2924,roughness:1});
- function treeGeo(sd){let s2=sd;const r=()=>(s2=(s2*48271)%2147483647)/2147483647;const parts=[],thin=[];
+ const bark=W.real?W.real.M({map:W.real.tex('bark_d.jpg',[1,3]),normalMap:W.real.tex('bark_n.jpg',[1,3],false),color:0x8a8076,roughness:1}):new THREE.MeshStandardMaterial({color:0x3b342d,roughness:1});const twig=new THREE.MeshStandardMaterial({color:0x2e2924,roughness:1});
+ function treeGeo(sd,maxD=5){let s2=sd;const r=()=>(s2=(s2*48271)%2147483647)/2147483647;const parts=[],thin=[];
   function br(p,dir,len,rad,d){const end=p.clone().add(dir.clone().multiplyScalar(len));const c=new THREE.CylinderGeometry(rad*.72,rad,len,d<2?7:5,1,true);c.translate(0,len/2,0);const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir.clone().normalize());c.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(q));c.translate(p.x,p.y,p.z);(d<3?parts:thin).push(c);
-   if(d>=5||rad<.025)return;const k=d===0?4:3;for(let i=0;i<k;i++){const a=r()*Math.PI*2,t=.35+r()*.5;const nd=new THREE.Vector3(dir.x+Math.cos(a)*t*1.4,dir.y*.75+.25,dir.z+Math.sin(a)*t*1.4).normalize();br(end,nd,len*(.62+r()*.18),rad*.62,d+1)}}
+   if(d>=maxD||rad<.025)return;const k=d===0?4:3;for(let i=0;i<k;i++){const a=r()*Math.PI*2,t=.35+r()*.5;const nd=new THREE.Vector3(dir.x+Math.cos(a)*t*1.4,dir.y*.75+.25,dir.z+Math.sin(a)*t*1.4).normalize();br(end,nd,len*(.62+r()*.18),rad*.62,d+1)}}
   br(new THREE.Vector3(0,0,0),new THREE.Vector3((r()-.5)*.15,1,(r()-.5)*.15).normalize(),5.2,.42,0);
   return [THREE.BufferGeometryUtils.mergeBufferGeometries(parts),THREE.BufferGeometryUtils.mergeBufferGeometries(thin)]}
  const variants=[treeGeo(11),treeGeo(29),treeGeo(53)];const dummy=new THREE.Object3D();
- variants.forEach((v,vi)=>{const mine=spots.filter((_,i)=>i%3===vi);if(!mine.length)return;const a=new THREE.InstancedMesh(v[0],bark,mine.length),b=new THREE.InstancedMesh(v[1],twig,mine.length);
-  mine.forEach(([x,z],i)=>{const s=1.0+R()*.35;dummy.position.set(x,0,z);dummy.rotation.set(0,R()*6.28,0);dummy.scale.set(s,s,s);dummy.updateMatrix();a.setMatrixAt(i,dummy.matrix);b.setMatrixAt(i,dummy.matrix)});a.castShadow=b.castShadow=true;S.add(a,b)});
+ const lite=[treeGeo(17,4),treeGeo(41,4)];const park=(W.parkTreeSpots||[]).filter((_,i)=>i%2===0);
+ lite.forEach((v,vi)=>{const mine=park.filter((_,i)=>i%2===vi);if(!mine.length)return;const a=new THREE.InstancedMesh(v[0],bark,mine.length),b=new THREE.InstancedMesh(v[1],twig,mine.length);
+  mine.forEach(([x,z,h],i)=>{const s=h/13;dummy.position.set(x,0,z);dummy.rotation.set(0,R()*6.28,0);dummy.scale.set(s,s,s);dummy.updateMatrix();a.setMatrixAt(i,dummy.matrix);b.setMatrixAt(i,dummy.matrix)});S.add(a,b)});
+ const allT=spots.map(q=>[q[0],q[1],1.0+R()*.35]);
+ variants.forEach((v,vi)=>{const mine=allT.filter((_,i)=>i%3===vi);if(!mine.length)return;const a=new THREE.InstancedMesh(v[0],bark,mine.length),b=new THREE.InstancedMesh(v[1],twig,mine.length);
+  mine.forEach(([x,z,s],i)=>{dummy.position.set(x,0,z);dummy.rotation.set(0,R()*6.28,0);dummy.scale.set(s,s,s);dummy.updateMatrix();a.setMatrixAt(i,dummy.matrix);b.setMatrixAt(i,dummy.matrix)});a.castShadow=b.castShadow=true;S.add(a,b)});
  /* 원형 화단 */
  const ring=new THREE.InstancedMesh(new THREE.TorusGeometry(.95,.09,6,24).rotateX(Math.PI/2).translate(0,.08,0),new THREE.MeshStandardMaterial({color:0x816455,roughness:.9}),spots.length);
  const soil=new THREE.InstancedMesh(new THREE.CircleGeometry(.92,20).rotateX(-Math.PI/2).translate(0,.06,0),new THREE.MeshStandardMaterial({color:0x8f826c,roughness:1}),spots.length);
@@ -65,14 +72,14 @@ function addPlaza(){const RG=window.KFV_ROUTE;if(!RG)return;const S=W.scene;cons
  W.plazaTrees=spots}
 function buildLabels(){labels.innerHTML='';labs=[];
  const zones=[['zone_sang',90,-45],['zone_min',470,-230],['zone_nori',300,60],['zone_jang',705,-200]];
- zones.forEach(([k,x,z])=>{const el=document.createElement('div');el.className='zl';labels.appendChild(el);labs.push({el,k,v:new THREE.Vector3(x,14,z),far:true})});
+ const zk={zone_sang:'sang',zone_min:'min',zone_nori:'nori',zone_jang:'jang'};zones.forEach(([k,x,z])=>{const el=document.createElement('div');el.className='zl';el.style.pointerEvents='auto';el.style.cursor='pointer';el.onclick=()=>go(zk[k]);labels.appendChild(el);labs.push({el,k,v:new THREE.Vector3(x,14,z),far:true})});
  const pick=places.filter(p=>p.type==='PERFORMANCE'||p.type==='AI_ZONE'||p.t==='관광 안내소');const seen={};
  pick.forEach(p=>{const [x,z]=p.type==='AI_ZONE'&&W.boothGroups&&W.boothGroups[1]?(()=>{const v=new THREE.Vector3();W.boothGroups[1].getWorldPosition(v);return [v.x,v.z]})():W.toXZ(p.lat,p.lng);const key=Math.round(x/4)+','+Math.round(z/4);if(seen[key])return;seen[key]=1;
   const el=document.createElement('div');el.className='lm'+(p.type==='AI_ZONE'?' dark':'');el.style.pointerEvents='auto';el.style.cursor='pointer';el.onclick=()=>ctx.onPick(p);labels.appendChild(el);labs.push({el,p,v:new THREE.Vector3(x,p.type==='AI_ZONE'?3.4:7,z)})});
  V.lang()}
 V.lang=function(){labs.forEach(l=>{l.el.textContent=l.k?ctx.g(l.k):(l.p.type==='AI_ZONE'?ctx.g('aiTitle').replace(/ \(.*\)|（.*）/,''):ctx.nm(l.p.t))})};
 const tmp=new THREE.Vector3();
-function updLabels(){const [w,h]=size();const high=C.position.y>50;labs.forEach(l=>{tmp.copy(l.v).project(C);const d=C.position.distanceTo(l.v);const off=tmp.z>1||Math.abs(tmp.x)>1.05||Math.abs(tmp.y)>1.05||(l.far&&!high)||(!l.far&&d>(l.p.type==='AI_ZONE'?120:420));l.el.style.display=off?'none':'';if(!off)l.el.style.transform=`translate(${(tmp.x+1)/2*w}px,${(1-tmp.y)/2*h}px) ${l.far?'translate(-50%,-50%)':'translate(-50%,calc(-100% - 8px))'}`})}
+function updLabels(){const [w,h]=size();const high=C.position.y>50;labs.forEach(l=>{tmp.copy(l.v).project(C);const d=C.position.distanceTo(l.v);const off=tmp.z>1||Math.abs(tmp.x)>1.05||Math.abs(tmp.y)>1.05||(l.far&&!high)||(!l.far&&d>(l.p.type==='AI_ZONE'?120:(mode==='walk'?45:420)));l.el.style.display=off?'none':'';if(!off)l.el.style.transform=`translate(${(tmp.x+1)/2*w}px,${(1-tmp.y)/2*h}px) ${l.far?'translate(-50%,-50%)':'translate(-50%,calc(-100% - 8px))'}`})}
 /* 카메라 */
 function flyTo(pos,tgt,ms=1500){if(mode==='walk')setWalk(false);tw={fp:C.position.clone(),ft:O.target.clone(),p:new THREE.Vector3(...pos),t:new THREE.Vector3(...tgt),t0:performance.now(),ms}}
 function go(k,instant){let v=views()[k];if(k==='booth'){const g=W.boothGroups&&W.boothGroups[1];const c=new THREE.Vector3();if(g)g.getWorldPosition(c);const f=W.boothFront||{x:-.5,z:.8};v=[[c.x+f.x*9,2.4,c.z+f.z*9],[c.x,1.4,c.z]]}
